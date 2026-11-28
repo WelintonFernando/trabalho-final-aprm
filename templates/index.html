@@ -191,6 +191,16 @@
         </div>
 
         <div>
+          <label for="camadas_ocultas">MLP — Camadas ocultas</label>
+          <input type="number" min="1" max="5" name="camadas_ocultas" id="camadas_ocultas" value="{{ form.camadas_ocultas }}">
+        </div>
+
+        <div>
+          <label for="neuronios_oculta">MLP — Neurônios por camada</label>
+          <input type="number" min="2" max="256" name="neuronios_oculta" id="neuronios_oculta" value="{{ form.neuronios_oculta }}">
+        </div>
+
+        <div>
           <label for="neuronio_idx">Índice do neurônio analisado (0..K-1)</label>
           <input type="number" min="0" name="neuronio_idx" id="neuronio_idx" value="{{ form.neuronio_idx }}">
         </div>
@@ -269,6 +279,11 @@
           {% if resultado.img_fronteira %}
             <div class="grafico-item">
               <img src="data:image/png;base64,{{ resultado.img_fronteira }}" alt="Fronteira de Decisão">
+            </div>
+          {% endif %}
+          {% if resultado.img_mapa_calor %}
+            <div class="grafico-item">
+              <img src="data:image/png;base64,{{ resultado.img_mapa_calor }}" alt="Mapa de Calor dos Pesos">
             </div>
           {% endif %}
         </div>

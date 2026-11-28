@@ -238,3 +238,30 @@ def montar_tabela_parametros(
     linhas.append(["Δ total", f"{(b_fim - b_ini):+.4f}"] + [f"{dw:+.4f}" for dw in deltas_w])
 
     return {"colunas": colunas, "linhas": linhas}
+
+
+def grafico_mapa_calor_pesos(resultado: ResultadoTreino) -> str | None:
+    """Mapa de calor dos pesos (inicial x final) da 1ª camada do MLP."""
+    if resultado.pesos_iniciais is None or resultado.pesos_finais is None:
+        return None
+    if resultado.pesos_iniciais.ndim != 2:
+        return None
+
+    W_ini = resultado.pesos_iniciais
+    W_fim = resultado.pesos_finais
+    vmax = float(max(np.abs(W_ini).max(), np.abs(W_fim).max(), 1e-6))
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5, 4.4))
+    im1 = ax1.imshow(W_ini, aspect="auto", cmap="RdBu_r", vmin=-vmax, vmax=vmax)
+    ax1.set_title("Pesos Iniciais (Época 0)")
+    ax1.set_xlabel("Neurônio (1ª camada)")
+    ax1.set_ylabel("Atributo de entrada")
+
+    im2 = ax2.imshow(W_fim, aspect="auto", cmap="RdBu_r", vmin=-vmax, vmax=vmax)
+    ax2.set_title("Pesos Finais (Última época)")
+    ax2.set_xlabel("Neurônio (1ª camada)")
+    ax2.set_ylabel("Atributo de entrada")
+
+    fig.colorbar(im2, ax=[ax1, ax2], fraction=0.03, pad=0.04, label="Valor do peso")
+    fig.suptitle("Mapa de Calor dos Pesos — Inicial × Final", fontsize=12, fontweight="bold")
+    return _fig_para_base64(fig)

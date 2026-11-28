@@ -5,7 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+import torch
+import torch.nn as nn
 from sklearn.metrics import confusion_matrix
+from torch.utils.data import DataLoader, TensorDataset
 
 from dados import ConjuntoDados
 
@@ -193,4 +196,177 @@ class PerceptronNumPy:
                 "X_treino": X_tr,
                 "y_treino": y_tr,
             },
+        )
+
+
+def _criar_ativacao_torch(nome: str) -> nn.Module:
+    if nome == "sigmoide":
+        return nn.Sigmoid()
+    if nome == "tanh":
+        return nn.Tanh()
+    if nome == "relu":
+        return nn.ReLU()
+    if nome == "leaky_relu":
+        return nn.LeakyReLU(negative_slope=0.01)
+    raise ErroModelo(f"Ativação desconhecida para PyTorch: '{nome}'.")
+
+
+class MLPTorch:
+    """Perceptron Multicamadas (MLP) configurável em PyTorch."""
+
+    ATIVACOES_PERMITIDAS = {"sigmoide", "tanh", "relu", "leaky_relu"}
+
+    def __init__(
+        self,
+        n_entradas: int,
+        n_classes: int,
+        camadas_ocultas: int = 1,
+        neuronios_oculta: int = 16,
+        ativacao: str = "relu",
+        taxa_aprendizado: float = 0.1,
+        epocas: int = 50,
+        tamanho_lote: int = 16,
+        seed: int = 42,
+    ):
+        if ativacao == "degrau":
+            raise ErroModelo(
+                "A função degrau não é permitida no MLP porque sua derivada é nula, "
+                "impedindo o aprendizado por gradiente (backpropagation)."
+            )
+        if ativacao not in self.ATIVACOES_PERMITIDAS:
+            raise ErroModelo(
+                f"Ativação '{ativacao}' não é permitida para o MLP. "
+                "Escolha entre: sigmoide, tanh, relu ou leaky_relu."
+            )
+        if not (1 <= camadas_ocultas <= 5):
+            raise ErroModelo("O número de camadas ocultas deve estar entre 1 e 5.")
+        if not (2 <= neuronios_oculta <= 256):
+            raise ErroModelo("O número de neurônios por camada oculta deve estar entre 2 e 256.")
+        if not (0.0001 <= taxa_aprendizado <= 10.0):
+            raise ErroModelo("A taxa de aprendizado deve estar entre 0,0001 e 10,0.")
+        if not (1 <= epocas <= 200):
+            raise ErroModelo("O número de épocas para o MLP deve estar entre 1 e 200.")
+        if tamanho_lote < 1:
+            raise ErroModelo("O tamanho do lote deve ser pelo menos 1.")
+
+        self.n_entradas = n_entradas
+        self.n_classes = n_classes
+        self.camadas_ocultas = camadas_ocultas
+        self.neuronios_oculta = neuronios_oculta
+        self.ativacao = ativacao
+        self.taxa = taxa_aprendizado
+        self.epocas = epocas
+        self.tamanho_lote = tamanho_lote
+        self.seed = seed
+
+    def _construir_rede(self) -> tuple[nn.Sequential, list[tuple[str, nn.Linear]]]:
+        torch.manual_seed(self.seed)
+        np.random.seed(self.seed)
+
+        modulos: list[nn.Module] = []
+        camadas_lineares: list[tuple[str, nn.Linear]] = []
+
+        dim_atual = self.n_entradas
+        for i in range(self.camadas_ocultas):
+            camada = nn.Linear(dim_atual, self.neuronios_oculta)
+            modulos.append(camada)
+            modulos.append(_criar_ativacao_torch(self.ativacao))
+            camadas_lineares.append((f"Camada Oculta {i + 1}", camada))
+            dim_atual = self.neuronios_oculta
+
+        camada_saida = nn.Linear(dim_atual, self.n_classes)
+        modulos.append(camada_saida)
+        camadas_lineares.append(("Camada de Saída", camada_saida))
+
+        return nn.Sequential(*modulos), camadas_lineares
+
+    def treinar(self, dados: ConjuntoDados) -> ResultadoTreino:
+        rede, camadas_lineares = self._construir_rede()
+        criterio = nn.CrossEntropyLoss()
+        otimizador = torch.optim.SGD(rede.parameters(), lr=self.taxa)
+
+        X_tr_t = torch.tensor(dados.X_treino, dtype=torch.float32)
+        y_tr_t = torch.tensor(dados.y_treino, dtype=torch.long)
+        X_te_t = torch.tensor(dados.X_teste, dtype=torch.float32)
+        y_te_t = torch.tensor(dados.y_teste, dtype=torch.long)
+
+        gerador = torch.Generator().manual_seed(self.seed)
+        loader = DataLoader(
+            TensorDataset(X_tr_t, y_tr_t),
+            batch_size=self.tamanho_lote,
+            shuffle=True,
+            generator=gerador,
+        )
+
+        # Acompanhamos a 1ª camada oculta para tabela e gráfico de trajetória
+        primeira_camada = camadas_lineares[0][1]
+
+        def _avaliar():
+            rede.eval()
+            with torch.no_grad():
+                logits_tr = rede(X_tr_t)
+                perda = float(criterio(logits_tr, y_tr_t).item())
+                acc_tr = float((logits_tr.argmax(dim=1) == y_tr_t).float().mean().item())
+                logits_te = rede(X_te_t)
+                acc_te = float((logits_te.argmax(dim=1) == y_te_t).float().mean().item())
+            return perda, acc_tr, acc_te
+
+        historico_W = [primeira_camada.weight.detach().cpu().numpy().T.copy()]
+        historico_b = [primeira_camada.bias.detach().cpu().numpy().copy()]
+        perda0, acc_tr0, acc_te0 = _avaliar()
+        historico_perda = [perda0]
+        historico_acc_tr = [acc_tr0]
+        historico_acc_te = [acc_te0]
+        normas_variacao: dict[str, list[float]] = {nome: [] for nome, _ in camadas_lineares}
+
+        for _ in range(self.epocas):
+            pesos_antes = {
+                nome: camada.weight.detach().cpu().numpy().copy()
+                for nome, camada in camadas_lineares
+            }
+
+            rede.train()
+            for X_lote, y_lote in loader:
+                otimizador.zero_grad()
+                saida = rede(X_lote)
+                perda = criterio(saida, y_lote)
+                perda.backward()
+                otimizador.step()
+
+            historico_W.append(primeira_camada.weight.detach().cpu().numpy().T.copy())
+            historico_b.append(primeira_camada.bias.detach().cpu().numpy().copy())
+
+            perda_ep, acc_tr_ep, acc_te_ep = _avaliar()
+            historico_perda.append(perda_ep)
+            historico_acc_tr.append(acc_tr_ep)
+            historico_acc_te.append(acc_te_ep)
+
+            for nome, camada in camadas_lineares:
+                W_atual = camada.weight.detach().cpu().numpy()
+                normas_variacao[nome].append(float(np.linalg.norm(W_atual - pesos_antes[nome])))
+
+        rede.eval()
+        with torch.no_grad():
+            y_pred_te = rede(X_te_t).argmax(dim=1).cpu().numpy()
+
+        mc = confusion_matrix(dados.y_teste, y_pred_te, labels=list(range(dados.n_classes)))
+
+        return ResultadoTreino(
+            modelo_nome=f"MLP ({self.camadas_ocultas}x{self.neuronios_oculta})",
+            ativacao=self.ativacao,
+            acuracia_treino=historico_acc_tr[-1],
+            acuracia_teste=historico_acc_te[-1],
+            perda_final=historico_perda[-1],
+            matriz_confusao=mc,
+            historico_perda=historico_perda,
+            historico_acc_treino=historico_acc_tr,
+            historico_acc_teste=historico_acc_te,
+            historico_W=historico_W,
+            historico_b=historico_b,
+            normas_variacao=normas_variacao,
+            pesos_iniciais=historico_W[0],
+            pesos_finais=historico_W[-1],
+            nomes_atributos=dados.nomes_atributos,
+            nomes_classes=dados.nomes_classes,
+            fronteira_info=None,
         )

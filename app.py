@@ -8,12 +8,13 @@ from dados import BASES_DISPONIVEIS, ErroDados, carregar_base
 from graficos import (
     grafico_evolucao_parametros,
     grafico_fronteira_perceptron,
+    grafico_mapa_calor_pesos,
     grafico_matriz_confusao,
     grafico_norma_variacao,
     grafico_perda_acuracia,
     montar_tabela_parametros,
 )
-from modelos import ErroModelo, PerceptronNumPy
+from modelos import ErroModelo, MLPTorch, PerceptronNumPy
 
 app = Flask(__name__)
 
@@ -91,9 +92,26 @@ def index():
                     seed=seed,
                 )
                 res_treino = modelo.treinar(dados)
-            elif modelo_tipo in ("mlp", "cnn"):
+            elif modelo_tipo == "mlp":
+                camadas_ocultas = _parse_int(form_vals["camadas_ocultas"], "Camadas ocultas")
+                neuronios_oculta = _parse_int(
+                    form_vals["neuronios_oculta"], "Neurônios por camada oculta"
+                )
+                modelo = MLPTorch(
+                    n_entradas=dados.X_treino.shape[1],
+                    n_classes=dados.n_classes,
+                    camadas_ocultas=camadas_ocultas,
+                    neuronios_oculta=neuronios_oculta,
+                    ativacao=ativacao,
+                    taxa_aprendizado=taxa,
+                    epocas=epocas,
+                    tamanho_lote=lote,
+                    seed=seed,
+                )
+                res_treino = modelo.treinar(dados)
+            elif modelo_tipo == "cnn":
                 raise ErroModelo(
-                    f"O modelo '{modelo_tipo.upper()}' será habilitado na próxima etapa do projeto."
+                    "O modelo 'CNN' será habilitado na próxima etapa (Etapa 3) do projeto."
                 )
             else:
                 raise ErroModelo(f"Modelo inválido: '{modelo_tipo}'.")
@@ -122,6 +140,9 @@ def index():
                 "img_norma": grafico_norma_variacao(res_treino),
                 "img_fronteira": grafico_fronteira_perceptron(
                     res_treino, attr1_idx=attr1, attr2_idx=attr2, neuronio_idx=neuronio_idx
+                ),
+                "img_mapa_calor": (
+                    grafico_mapa_calor_pesos(res_treino) if modelo_tipo == "mlp" else None
                 ),
             }
 
