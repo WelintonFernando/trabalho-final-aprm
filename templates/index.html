@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trabalho APRM — Análise de Redes Neurais</title>
+  <style>
+    :root {
+      --azul: #1f3864;
+      --azul-claro: #eef3fb;
+      --borda: #d4dce8;
+      --texto: #1e293b;
+      --erro-bg: #fdecea;
+      --erro-tx: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      margin: 0;
+      padding: 24px;
+      background: #f6f8fb;
+      color: var(--texto);
+    }
+    .container { max-width: 1180px; margin: 0 auto; }
+    h1 { color: var(--azul); margin-top: 0; }
+    .subtitulo { color: #475569; margin-bottom: 20px; }
+    .card {
+      background: #fff;
+      border: 1px solid var(--borda);
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+    .grid-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+    }
+    label { display: block; font-size: 0.88rem; font-weight: 600; margin-bottom: 5px; }
+    input, select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.94rem;
+      background: #fff;
+    }
+    .btn {
+      margin-top: 16px;
+      background: var(--azul);
+      color: #fff;
+      border: none;
+      padding: 11px 22px;
+      border-radius: 7px;
+      font-size: 0.98rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: #16294b; }
+    .erro {
+      background: var(--erro-bg);
+      color: var(--erro-tx);
+      border: 1px solid #f5c2c0;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 18px;
+      font-weight: 500;
+    }
+    .metricas {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .metrica-box {
+      background: var(--azul-claro);
+      border: 1px solid var(--borda);
+      border-radius: 8px;
+      padding: 12px;
+      text-align: center;
+    }
+    .metrica-valor { font-size: 1.4rem; font-weight: 700; color: var(--azul); }
+    .metrica-label { font-size: 0.82rem; color: #475569; margin-top: 2px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.92rem; }
+    th, td { border: 1px solid var(--borda); padding: 8px 10px; text-align: right; }
+    th { background: var(--azul); color: #fff; text-align: right; }
+    th:first-child, td:first-child { text-align: left; font-weight: 600; }
+    tr:last-child { background: #f1f5f9; font-weight: 700; }
+    .graficos-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 18px;
+      margin-top: 14px;
+    }
+    .grafico-item img { width: 100%; height: auto; border: 1px solid #e2e8f0; border-radius: 6px; }
+    #loading-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      z-index: 999;
+      align-items: center;
+      justify-content: center;
+    }
+    .loading-box {
+      background: #fff;
+      padding: 24px 32px;
+      border-radius: 10px;
+      font-weight: 600;
+      color: var(--azul);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    }
+    .dica { font-size: 0.8rem; color: #64748b; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div id="loading-overlay">
+    <div class="loading-box">Treinando modelo e gerando gráficos... aguarde.</div>
+  </div>
+
+  <div class="container">
+    <h1>Análise de Redes Neurais (Perceptron, MLP e CNN)</h1>
+    <p class="subtitulo">Aprendizado de Máquina (PEPAPRM) — Visualização da evolução de pesos, bias e métricas</p>
+
+    {% if erro %}
+      <div class="erro">{{ erro }}</div>
+    {% endif %}
+
+    <form method="POST" enctype="multipart/form-data" class="card" id="form-treino">
+      <div class="grid-form">
+        <div>
+          <label for="modelo">Modelo</label>
+          <select name="modelo" id="modelo">
+            <option value="perceptron" {% if form.modelo == 'perceptron' %}selected{% endif %}>Perceptron (NumPy)</option>
+            <option value="mlp" {% if form.modelo == 'mlp' %}selected{% endif %}>MLP (Multicamadas)</option>
+            <option value="cnn" {% if form.modelo == 'cnn' %}selected{% endif %}>CNN (Convolucional)</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="base">Base de dados</label>
+          <select name="base" id="base">
+            {% for chave, desc in bases.items() %}
+              <option value="{{ chave }}" {% if form.base == chave %}selected{% endif %}>{{ desc }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div>
+          <label for="arquivo_csv">Arquivo CSV exclusivo (se selecionado)</label>
+          <input type="file" name="arquivo_csv" id="arquivo_csv" accept=".csv">
+          <div class="dica">Atributos numéricos; última coluna = classe.</div>
+        </div>
+
+        <div>
+          <label for="ativacao">Função de ativação</label>
+          <select name="ativacao" id="ativacao">
+            <option value="degrau" {% if form.ativacao == 'degrau' %}selected{% endif %}>Degrau (Perceptron)</option>
+            <option value="sigmoide" {% if form.ativacao == 'sigmoide' %}selected{% endif %}>Sigmoide</option>
+            <option value="tanh" {% if form.ativacao == 'tanh' %}selected{% endif %}>Tangente Hiperbólica (tanh)</option>
+            <option value="relu" {% if form.ativacao == 'relu' %}selected{% endif %}>ReLU (MLP/CNN)</option>
+            <option value="leaky_relu" {% if form.ativacao == 'leaky_relu' %}selected{% endif %}>Leaky ReLU (MLP/CNN)</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="taxa_aprendizado">Taxa de aprendizado (η)</label>
+          <input type="number" step="0.0001" min="0.0001" max="10" name="taxa_aprendizado" id="taxa_aprendizado" value="{{ form.taxa_aprendizado }}">
+        </div>
+
+        <div>
+          <label for="epocas">Épocas</label>
+          <input type="number" min="1" max="200" name="epocas" id="epocas" value="{{ form.epocas }}">
+          <div class="dica">Máx. 200 (Perceptron/MLP) ou 30 (CNN).</div>
+        </div>
+
+        <div>
+          <label for="tamanho_lote">Tamanho do lote (batch)</label>
+          <input type="number" min="1" max="512" name="tamanho_lote" id="tamanho_lote" value="{{ form.tamanho_lote }}">
+        </div>
+
+        <div>
+          <label for="proporcao_teste">Proporção de teste</label>
+          <input type="number" step="0.05" min="0.05" max="0.5" name="proporcao_teste" id="proporcao_teste" value="{{ form.proporcao_teste }}">
+        </div>
+
+        <div>
+          <label for="seed">Semente aleatória (seed)</label>
+          <input type="number" name="seed" id="seed" value="{{ form.seed }}">
+        </div>
+
+        <div>
+          <label for="neuronio_idx">Índice do neurônio analisado (0..K-1)</label>
+          <input type="number" min="0" name="neuronio_idx" id="neuronio_idx" value="{{ form.neuronio_idx }}">
+        </div>
+
+        <div>
+          <label for="attr1">Fronteira Perceptron — Atributo X (índice)</label>
+          <input type="number" min="0" name="attr1" id="attr1" value="{{ form.attr1 }}">
+        </div>
+
+        <div>
+          <label for="attr2">Fronteira Perceptron — Atributo Y (índice)</label>
+          <input type="number" min="0" name="attr2" id="attr2" value="{{ form.attr2 }}">
+        </div>
+      </div>
+
+      <button type="submit" class="btn">Treinar e Analisar</button>
+    </form>
+
+    {% if resultado %}
+      <div class="card">
+        <h2>Resultados — {{ resultado.modelo }} | {{ resultado.base }} (ativação: {{ resultado.ativacao }})</h2>
+        <p class="dica">
+          Treino: {{ resultado.n_treino }} amostras | Teste: {{ resultado.n_teste }} amostras |
+          Atributos: {{ resultado.n_atributos }} | Classes: {{ resultado.n_classes }} |
+          Neurônios na camada exibida: {{ resultado.n_neuronios }} (exibindo índice {{ resultado.neuronio_idx }})
+        </p>
+
+        <div class="metricas">
+          <div class="metrica-box">
+            <div class="metrica-valor">{{ resultado.acuracia_treino }}</div>
+            <div class="metrica-label">Acurácia de Treino</div>
+          </div>
+          <div class="metrica-box">
+            <div class="metrica-valor">{{ resultado.acuracia_teste }}</div>
+            <div class="metrica-label">Acurácia de Teste</div>
+          </div>
+          <div class="metrica-box">
+            <div class="metrica-valor">{{ resultado.perda_final }}</div>
+            <div class="metrica-label">Perda Final</div>
+          </div>
+        </div>
+
+        <h3>Parâmetros do neurônio {{ resultado.neuronio_idx + 1 }} ao longo das épocas</h3>
+        <table>
+          <thead>
+            <tr>
+              {% for col in resultado.tabela_parametros.colunas %}
+                <th>{{ col }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for linha in resultado.tabela_parametros.linhas %}
+              <tr>
+                {% for cel in linha %}
+                  <td>{{ cel }}</td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+
+        <div class="graficos-grid">
+          <div class="grafico-item">
+            <img src="data:image/png;base64,{{ resultado.img_perda_acc }}" alt="Perda e Acurácia">
+          </div>
+          <div class="grafico-item">
+            <img src="data:image/png;base64,{{ resultado.img_confusao }}" alt="Matriz de Confusão">
+          </div>
+          <div class="grafico-item">
+            <img src="data:image/png;base64,{{ resultado.img_evolucao }}" alt="Evolução dos Pesos">
+          </div>
+          <div class="grafico-item">
+            <img src="data:image/png;base64,{{ resultado.img_norma }}" alt="Norma da Variação">
+          </div>
+          {% if resultado.img_fronteira %}
+            <div class="grafico-item">
+              <img src="data:image/png;base64,{{ resultado.img_fronteira }}" alt="Fronteira de Decisão">
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <script>
+    document.getElementById("form-treino").addEventListener("submit", function () {
+      document.getElementById("loading-overlay").style.display = "flex";
+    });
+  </script>
+</body>
+</html>
