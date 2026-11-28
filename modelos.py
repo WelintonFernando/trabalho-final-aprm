@@ -370,3 +370,199 @@ class MLPTorch:
             nomes_classes=dados.nomes_classes,
             fronteira_info=None,
         )
+
+
+class CNNTorch:
+    """Rede Neural Convolucional (CNN) simples com 1 camada convolucional em PyTorch."""
+
+    ATIVACOES_PERMITIDAS = {"sigmoide", "tanh", "relu", "leaky_relu"}
+
+    def __init__(
+        self,
+        formato_imagem: tuple[int, int],
+        n_classes: int,
+        num_filtros: int = 4,
+        tamanho_kernel: int = 3,
+        ativacao: str = "relu",
+        taxa_aprendizado: float = 0.1,
+        epocas: int = 15,
+        tamanho_lote: int = 32,
+        seed: int = 42,
+    ):
+        if ativacao == "degrau":
+            raise ErroModelo(
+                "A função degrau não é permitida na CNN porque sua derivada é nula, "
+                "impedindo o aprendizado por gradiente."
+            )
+        if ativacao not in self.ATIVACOES_PERMITIDAS:
+            raise ErroModelo(
+                f"Ativação '{ativacao}' não é permitida para a CNN. "
+                "Escolha entre: relu, leaky_relu, sigmoide ou tanh."
+            )
+        if not (2 <= num_filtros <= 32):
+            raise ErroModelo("O número de filtros da CNN deve estar entre 2 e 32.")
+        if not (2 <= tamanho_kernel <= 5):
+            raise ErroModelo("O tamanho do kernel da CNN deve estar entre 2 e 5.")
+        if not (0.0001 <= taxa_aprendizado <= 10.0):
+            raise ErroModelo("A taxa de aprendizado deve estar entre 0,0001 e 10,0.")
+        if not (1 <= epocas <= 30):
+            raise ErroModelo("O número de épocas para a CNN deve estar entre 1 e 30.")
+        if tamanho_lote < 1:
+            raise ErroModelo("O tamanho do lote deve ser pelo menos 1.")
+
+        self.formato_imagem = formato_imagem
+        self.n_classes = n_classes
+        self.num_filtros = num_filtros
+        self.tamanho_kernel = tamanho_kernel
+        self.ativacao = ativacao
+        self.taxa = taxa_aprendizado
+        self.epocas = epocas
+        self.tamanho_lote = tamanho_lote
+        self.seed = seed
+
+    def _construir_rede(self) -> tuple[nn.Module, nn.Conv2d, nn.Linear]:
+        torch.manual_seed(self.seed)
+        np.random.seed(self.seed)
+
+        h, w = self.formato_imagem
+        conv = nn.Conv2d(
+            in_channels=1,
+            out_channels=self.num_filtros,
+            kernel_size=self.tamanho_kernel,
+            padding=self.tamanho_kernel // 2,
+        )
+        ativ = _criar_ativacao_torch(self.ativacao)
+        pool = nn.MaxPool2d(kernel_size=2)
+
+        with torch.no_grad():
+            dummy = torch.zeros(1, 1, h, w)
+            saida_conv = pool(ativ(conv(dummy)))
+            flat_dim = int(np.prod(saida_conv.shape[1:]))
+
+        densa = nn.Linear(flat_dim, self.n_classes)
+
+        class _RedeCNN(nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.conv = conv
+                self.ativ = ativ
+                self.pool = pool
+                self.flatten = nn.Flatten()
+                self.densa = densa
+
+            def forward(self, x):
+                x = self.pool(self.ativ(self.conv(x)))
+                x = self.flatten(x)
+                return self.densa(x)
+
+        return _RedeCNN(), conv, densa
+
+    def treinar(self, dados: ConjuntoDados) -> ResultadoTreino:
+        if dados.tipo != "imagem" or dados.formato_imagem is None:
+            raise ErroModelo(
+                "A CNN requer uma base de imagens (ex.: Dígitos 8x8). "
+                "A base selecionada é tabular."
+            )
+
+        h, w = dados.formato_imagem
+        rede, conv, densa = self._construir_rede()
+        criterio = nn.CrossEntropyLoss()
+        otimizador = torch.optim.SGD(rede.parameters(), lr=self.taxa)
+
+        X_tr_t = torch.tensor(dados.X_treino.reshape(-1, 1, h, w), dtype=torch.float32)
+        y_tr_t = torch.tensor(dados.y_treino, dtype=torch.long)
+        X_te_t = torch.tensor(dados.X_teste.reshape(-1, 1, h, w), dtype=torch.float32)
+        y_te_t = torch.tensor(dados.y_teste, dtype=torch.long)
+
+        gerador = torch.Generator().manual_seed(self.seed)
+        loader = DataLoader(
+            TensorDataset(X_tr_t, y_tr_t),
+            batch_size=self.tamanho_lote,
+            shuffle=True,
+            generator=gerador,
+        )
+
+        def _kernels_achatados() -> np.ndarray:
+            # (num_filtros, 1, kH, kW) -> (kH*kW, num_filtros) para tabela e trajetória
+            k = conv.weight.detach().cpu().numpy()[:, 0, :, :]
+            return k.reshape(self.num_filtros, -1).T.copy()
+
+        def _kernels_3d() -> np.ndarray:
+            return conv.weight.detach().cpu().numpy()[:, 0, :, :].copy()
+
+        def _avaliar():
+            rede.eval()
+            with torch.no_grad():
+                logits_tr = rede(X_tr_t)
+                perda = float(criterio(logits_tr, y_tr_t).item())
+                acc_tr = float((logits_tr.argmax(dim=1) == y_tr_t).float().mean().item())
+                logits_te = rede(X_te_t)
+                acc_te = float((logits_te.argmax(dim=1) == y_te_t).float().mean().item())
+            return perda, acc_tr, acc_te
+
+        kernels_iniciais = _kernels_3d()
+        historico_W = [_kernels_achatados()]
+        historico_b = [conv.bias.detach().cpu().numpy().copy()]
+        perda0, acc_tr0, acc_te0 = _avaliar()
+        historico_perda = [perda0]
+        historico_acc_tr = [acc_tr0]
+        historico_acc_te = [acc_te0]
+        normas_variacao: dict[str, list[float]] = {
+            "Camada Convolucional": [],
+            "Camada Densa": [],
+        }
+
+        for _ in range(self.epocas):
+            w_conv_antes = conv.weight.detach().cpu().numpy().copy()
+            w_densa_antes = densa.weight.detach().cpu().numpy().copy()
+
+            rede.train()
+            for X_lote, y_lote in loader:
+                otimizador.zero_grad()
+                saida = rede(X_lote)
+                perda = criterio(saida, y_lote)
+                perda.backward()
+                otimizador.step()
+
+            historico_W.append(_kernels_achatados())
+            historico_b.append(conv.bias.detach().cpu().numpy().copy())
+
+            perda_ep, acc_tr_ep, acc_te_ep = _avaliar()
+            historico_perda.append(perda_ep)
+            historico_acc_tr.append(acc_tr_ep)
+            historico_acc_te.append(acc_te_ep)
+
+            normas_variacao["Camada Convolucional"].append(
+                float(np.linalg.norm(conv.weight.detach().cpu().numpy() - w_conv_antes))
+            )
+            normas_variacao["Camada Densa"].append(
+                float(np.linalg.norm(densa.weight.detach().cpu().numpy() - w_densa_antes))
+            )
+
+        kernels_finais = _kernels_3d()
+        rede.eval()
+        with torch.no_grad():
+            y_pred_te = rede(X_te_t).argmax(dim=1).cpu().numpy()
+
+        mc = confusion_matrix(dados.y_teste, y_pred_te, labels=list(range(dados.n_classes)))
+        k_nomes = [f"k[{r},{c}]" for r in range(self.tamanho_kernel) for c in range(self.tamanho_kernel)]
+
+        return ResultadoTreino(
+            modelo_nome=f"CNN ({self.num_filtros} filtros {self.tamanho_kernel}x{self.tamanho_kernel})",
+            ativacao=self.ativacao,
+            acuracia_treino=historico_acc_tr[-1],
+            acuracia_teste=historico_acc_te[-1],
+            perda_final=historico_perda[-1],
+            matriz_confusao=mc,
+            historico_perda=historico_perda,
+            historico_acc_treino=historico_acc_tr,
+            historico_acc_teste=historico_acc_te,
+            historico_W=historico_W,
+            historico_b=historico_b,
+            normas_variacao=normas_variacao,
+            pesos_iniciais=kernels_iniciais,
+            pesos_finais=kernels_finais,
+            nomes_atributos=k_nomes,
+            nomes_classes=dados.nomes_classes,
+            fronteira_info=None,
+        )

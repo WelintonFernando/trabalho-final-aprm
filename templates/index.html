@@ -201,6 +201,16 @@
         </div>
 
         <div>
+          <label for="num_filtros">CNN — Número de filtros</label>
+          <input type="number" min="2" max="32" name="num_filtros" id="num_filtros" value="{{ form.num_filtros }}">
+        </div>
+
+        <div>
+          <label for="tamanho_kernel">CNN — Tamanho do kernel</label>
+          <input type="number" min="2" max="5" name="tamanho_kernel" id="tamanho_kernel" value="{{ form.tamanho_kernel }}">
+        </div>
+
+        <div>
           <label for="neuronio_idx">Índice do neurônio analisado (0..K-1)</label>
           <input type="number" min="0" name="neuronio_idx" id="neuronio_idx" value="{{ form.neuronio_idx }}">
         </div>
@@ -284,6 +294,11 @@
           {% if resultado.img_mapa_calor %}
             <div class="grafico-item">
               <img src="data:image/png;base64,{{ resultado.img_mapa_calor }}" alt="Mapa de Calor dos Pesos">
+            </div>
+          {% endif %}
+          {% if resultado.img_filtros_cnn %}
+            <div class="grafico-item">
+              <img src="data:image/png;base64,{{ resultado.img_filtros_cnn }}" alt="Filtros da CNN Antes e Depois">
             </div>
           {% endif %}
         </div>

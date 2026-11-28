@@ -7,6 +7,7 @@ from flask import Flask, render_template, request
 from dados import BASES_DISPONIVEIS, ErroDados, carregar_base
 from graficos import (
     grafico_evolucao_parametros,
+    grafico_filtros_cnn,
     grafico_fronteira_perceptron,
     grafico_mapa_calor_pesos,
     grafico_matriz_confusao,
@@ -14,7 +15,7 @@ from graficos import (
     grafico_perda_acuracia,
     montar_tabela_parametros,
 )
-from modelos import ErroModelo, MLPTorch, PerceptronNumPy
+from modelos import CNNTorch, ErroModelo, MLPTorch, PerceptronNumPy
 
 app = Flask(__name__)
 
@@ -110,9 +111,25 @@ def index():
                 )
                 res_treino = modelo.treinar(dados)
             elif modelo_tipo == "cnn":
-                raise ErroModelo(
-                    "O modelo 'CNN' será habilitado na próxima etapa (Etapa 3) do projeto."
+                if dados.tipo != "imagem" or dados.formato_imagem is None:
+                    raise ErroModelo(
+                        "A CNN requer uma base de imagens (ex.: Dígitos 8x8). "
+                        "A base selecionada é tabular."
+                    )
+                num_filtros = _parse_int(form_vals["num_filtros"], "Número de filtros")
+                tamanho_kernel = _parse_int(form_vals["tamanho_kernel"], "Tamanho do kernel")
+                modelo = CNNTorch(
+                    formato_imagem=dados.formato_imagem,
+                    n_classes=dados.n_classes,
+                    num_filtros=num_filtros,
+                    tamanho_kernel=tamanho_kernel,
+                    ativacao=ativacao,
+                    taxa_aprendizado=taxa,
+                    epocas=epocas,
+                    tamanho_lote=lote,
+                    seed=seed,
                 )
+                res_treino = modelo.treinar(dados)
             else:
                 raise ErroModelo(f"Modelo inválido: '{modelo_tipo}'.")
 
@@ -143,6 +160,9 @@ def index():
                 ),
                 "img_mapa_calor": (
                     grafico_mapa_calor_pesos(res_treino) if modelo_tipo == "mlp" else None
+                ),
+                "img_filtros_cnn": (
+                    grafico_filtros_cnn(res_treino) if modelo_tipo == "cnn" else None
                 ),
             }
 

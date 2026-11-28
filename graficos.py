@@ -265,3 +265,35 @@ def grafico_mapa_calor_pesos(resultado: ResultadoTreino) -> str | None:
     fig.colorbar(im2, ax=[ax1, ax2], fraction=0.03, pad=0.04, label="Valor do peso")
     fig.suptitle("Mapa de Calor dos Pesos — Inicial × Final", fontsize=12, fontweight="bold")
     return _fig_para_base64(fig)
+
+
+def grafico_filtros_cnn(resultado: ResultadoTreino) -> str | None:
+    """Visualização dos filtros (kernels) da CNN antes e depois do treinamento."""
+    if resultado.pesos_iniciais is None or resultado.pesos_finais is None:
+        return None
+    if resultado.pesos_iniciais.ndim != 3:
+        return None
+
+    k_ini = resultado.pesos_iniciais
+    k_fim = resultado.pesos_finais
+    n_filtros = min(k_ini.shape[0], 12)
+    vmax = float(max(np.abs(k_ini[:n_filtros]).max(), np.abs(k_fim[:n_filtros]).max(), 1e-6))
+
+    fig, axes = plt.subplots(2, n_filtros, figsize=(max(6.5, n_filtros * 1.9), 4.2))
+    if n_filtros == 1:
+        axes = axes.reshape(2, 1)
+
+    for i in range(n_filtros):
+        im = axes[0, i].imshow(k_ini[i], cmap="RdBu_r", vmin=-vmax, vmax=vmax)
+        axes[0, i].set_title(f"Filtro {i + 1}\n(Inicial)", fontsize=9)
+        axes[0, i].set_xticks([])
+        axes[0, i].set_yticks([])
+
+        axes[1, i].imshow(k_fim[i], cmap="RdBu_r", vmin=-vmax, vmax=vmax)
+        axes[1, i].set_title(f"Filtro {i + 1}\n(Final)", fontsize=9)
+        axes[1, i].set_xticks([])
+        axes[1, i].set_yticks([])
+
+    fig.colorbar(im, ax=axes.ravel().tolist(), fraction=0.025, pad=0.03, label="Peso")
+    fig.suptitle("Filtros (Kernels) da CNN — Antes e Depois do Treinamento", fontsize=12, fontweight="bold")
+    return _fig_para_base64(fig)
