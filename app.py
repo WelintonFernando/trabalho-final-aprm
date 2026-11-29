@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import tempfile
+from pathlib import Path
+from uuid import uuid4
+
 from flask import Flask, abort, render_template, request
 from sklearn.datasets import load_breast_cancer, load_iris
 
@@ -19,6 +23,38 @@ from graficos import (
 from modelos import CNNTorch, ErroModelo, MLPTorch, PerceptronNumPy
 
 app = Flask(__name__)
+
+_CSV_CACHE_DIR = Path(tempfile.gettempdir()) / "aprm_csv_cache"
+
+
+class _ArquivoCSVEmCache:
+    """Wrapper leve para reutilizar um CSV já enviado entre submissões."""
+
+    def __init__(self, filename: str, conteudo: bytes):
+        self.filename = filename
+        self._conteudo = conteudo
+
+    def read(self) -> bytes:
+        return self._conteudo
+
+
+def _salvar_csv_cache(filename: str, conteudo: bytes) -> str:
+    _CSV_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    token = uuid4().hex
+    (_CSV_CACHE_DIR / f"{token}.csv").write_bytes(conteudo)
+    (_CSV_CACHE_DIR / f"{token}.name").write_text(filename, encoding="utf-8")
+    return token
+
+
+def _carregar_csv_cache(token: str) -> _ArquivoCSVEmCache | None:
+    if not token or len(token) != 32 or not token.isalnum():
+        return None
+    caminho_csv = _CSV_CACHE_DIR / f"{token}.csv"
+    caminho_nome = _CSV_CACHE_DIR / f"{token}.name"
+    if not caminho_csv.is_file() or not caminho_nome.is_file():
+        return None
+    nome = caminho_nome.read_text(encoding="utf-8").strip()
+    return _ArquivoCSVEmCache(nome, caminho_csv.read_bytes())
 
 ATRIBUTOS_BASES = {
     "iris": list(load_iris().feature_names),
@@ -138,6 +174,8 @@ def index():
         "attr1": request.form.get("attr1", "0"),
         "attr2": request.form.get("attr2", "1"),
         "neuronio_idx": request.form.get("neuronio_idx", "0"),
+        "csv_token": request.form.get("csv_token", "").strip(),
+        "csv_nome": request.form.get("csv_nome", "").strip(),
     }
 
     if request.method == "POST":
@@ -156,6 +194,21 @@ def index():
             neuronio_idx = _parse_int(form_vals["neuronio_idx"], "Neurônio analisado")
 
             arquivo_csv = request.files.get("arquivo_csv")
+            if arquivo_csv is not None and getattr(arquivo_csv, "filename", ""):
+                raw_bytes = arquivo_csv.read()
+                if raw_bytes:
+                    token = _salvar_csv_cache(arquivo_csv.filename, raw_bytes)
+                    form_vals["csv_token"] = token
+                    form_vals["csv_nome"] = arquivo_csv.filename
+                    arquivo_csv = _ArquivoCSVEmCache(arquivo_csv.filename, raw_bytes)
+                else:
+                    arquivo_csv = _ArquivoCSVEmCache(arquivo_csv.filename, b"")
+            elif form_vals["csv_token"]:
+                csv_cache = _carregar_csv_cache(form_vals["csv_token"])
+                if csv_cache is not None:
+                    arquivo_csv = csv_cache
+                    form_vals["csv_nome"] = csv_cache.filename
+
             dados = carregar_base(
                 nome_base=base_nome,
                 proporcao_teste=prop_teste,
