@@ -95,6 +95,32 @@
     color: var(--text-muted);
   }
 
+  .csv-saved {
+    margin-top: 6px;
+    padding: 6px 9px;
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-border);
+    border-radius: 6px;
+    font-size: 0.8rem;
+    color: #134E4A;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .csv-clear-btn {
+    background: none;
+    border: none;
+    color: #0F766E;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+    text-decoration: underline;
+    flex-shrink: 0;
+  }
+
   /* Guia contextual da CNN */
   .cnn-guide {
     background: var(--accent-bg);
@@ -393,6 +419,12 @@
         <div class="field {% if form.base != 'csv' %}is-hidden{% endif %}" id="campo-csv">
           {{ rotulo_ajuda("arquivo_csv", "arquivo_csv", "Arquivo CSV exclusivo") }}
           <input type="file" name="arquivo_csv" id="arquivo_csv" accept=".csv">
+          <input type="hidden" name="csv_token" id="csv_token" value="{{ form.csv_token }}">
+          <input type="hidden" name="csv_nome" id="csv_nome" value="{{ form.csv_nome }}">
+          <div class="csv-saved {% if not form.csv_nome %}is-hidden{% endif %}" id="csv-saved-box">
+            <span>Em uso: <strong id="csv-saved-name">{{ form.csv_nome }}</strong></span>
+            <button type="button" class="csv-clear-btn" id="btn-limpar-csv">Remover</button>
+          </div>
           <div class="field-note">Atributos numéricos; última coluna = classe.</div>
           {{ popover_ajuda("arquivo_csv") }}
         </div>
@@ -759,6 +791,31 @@
 
     var btnCardCnn = document.getElementById("btn-card-cnn");
     if (btnCardCnn) btnCardCnn.addEventListener("click", aplicarPadraoCNN);
+
+    var inputCsv = document.getElementById("arquivo_csv");
+    var inputCsvToken = document.getElementById("csv_token");
+    var inputCsvNome = document.getElementById("csv_nome");
+    var csvSavedBox = document.getElementById("csv-saved-box");
+    var csvSavedName = document.getElementById("csv-saved-name");
+    var btnLimparCsv = document.getElementById("btn-limpar-csv");
+
+    if (inputCsv) {
+      inputCsv.addEventListener("change", function () {
+        if (inputCsv.files && inputCsv.files.length > 0) {
+          csvSavedName.textContent = inputCsv.files[0].name;
+          csvSavedBox.classList.remove("is-hidden");
+        }
+      });
+    }
+    if (btnLimparCsv) {
+      btnLimparCsv.addEventListener("click", function () {
+        if (inputCsv) inputCsv.value = "";
+        if (inputCsvToken) inputCsvToken.value = "";
+        if (inputCsvNome) inputCsvNome.value = "";
+        if (csvSavedName) csvSavedName.textContent = "";
+        csvSavedBox.classList.add("is-hidden");
+      });
+    }
 
     document.getElementById("form-treino").addEventListener("submit", function () {
       document.getElementById("loading-overlay").style.display = "flex";
