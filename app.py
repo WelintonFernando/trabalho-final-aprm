@@ -313,6 +313,7 @@ def index():
     return render_template(
         "index.html",
         pagina_ativa="treinador",
+        modelo_selecionado=form_vals["modelo"],
         bases=BASES_DISPONIVEIS,
         atributos_bases=ATRIBUTOS_BASES,
         ajuda=PARAMETROS_AJUDA,
@@ -328,8 +329,9 @@ def explicacao_modelo(nome_modelo: str):
         abort(404)
     return render_template(
         "explicacao_modelo.html",
-        pagina_ativa=nome_modelo,
+        pagina_ativa=f"guia-{nome_modelo}",
         modelo_ativo=nome_modelo,
+        modelo_selecionado=None,
     )
 
 

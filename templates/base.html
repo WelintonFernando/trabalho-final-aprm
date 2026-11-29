@@ -42,7 +42,7 @@
     a { color: var(--primary); text-decoration: none; }
     a:hover { text-decoration: underline; }
 
-    /* Barra superior */
+    /* Barra superior com seletor de modelo */
     .topbar {
       background: var(--surface);
       border-bottom: 1px solid var(--border);
@@ -51,20 +51,38 @@
       z-index: 50;
     }
     .topbar-inner {
-      max-width: 1320px;
+      max-width: 1440px;
       margin: 0 auto;
-      padding: 0 24px;
+      padding: 0 22px;
       min-height: 58px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 20px;
+      gap: 16px;
       flex-wrap: wrap;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .menu-toggle {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      border-radius: 6px;
+      color: var(--primary);
+      cursor: pointer;
+      padding: 0;
     }
     .brand {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
       font-weight: 700;
       font-size: 0.98rem;
       color: var(--primary);
@@ -73,37 +91,103 @@
     .brand:hover { text-decoration: none; }
     .brand svg { color: var(--accent); flex-shrink: 0; }
 
-    .nav {
+    .model-switcher {
       display: flex;
       align-items: center;
       gap: 4px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
     }
-    .nav-link {
-      padding: 8px 13px;
+    .model-switcher-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 0 8px 0 6px;
+    }
+    .model-tab {
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 0.87rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      padding: 6px 13px;
       border-radius: 6px;
-      font-size: 0.9rem;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .model-tab:hover {
+      background: #E8EEF5;
+      color: var(--primary);
+      text-decoration: none;
+    }
+    .model-tab.is-active {
+      background: var(--primary);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    /* Shell com menu lateral + conteúdo */
+    .app-shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 22px;
+      display: grid;
+      grid-template-columns: 205px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .side-nav {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      position: sticky;
+      top: 76px;
+    }
+    .side-nav-group + .side-nav-group {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .side-nav-title {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 0 8px;
+      margin: 0 0 6px 0;
+    }
+    .side-link {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 0.88rem;
       font-weight: 500;
       color: var(--text-muted);
       text-decoration: none;
-      transition: background 0.12s ease, color 0.12s ease;
+      margin-bottom: 2px;
     }
-    .nav-link:hover {
+    .side-link:hover {
       background: var(--surface-subtle);
       color: var(--text);
       text-decoration: none;
     }
-    .nav-link.is-active {
+    .side-link.is-active {
       background: #EAF0F6;
       color: var(--primary);
       font-weight: 600;
     }
+    .side-link svg { flex-shrink: 0; }
 
-    /* Container principal */
-    .page-wrap {
-      max-width: 1320px;
-      margin: 0 auto;
-      padding: 24px;
-    }
+    .main-area { min-width: 0; }
 
     .panel {
       background: var(--surface);
@@ -231,9 +315,19 @@
       color: #FFFFFF;
     }
 
-    @media (max-width: 720px) {
+    @media (max-width: 1080px) {
+      .menu-toggle { display: inline-flex; }
+      .app-shell { grid-template-columns: 1fr; padding: 16px; }
+      .side-nav {
+        position: static;
+        display: none;
+      }
+      .side-nav.is-open { display: block; }
+    }
+
+    @media (max-width: 680px) {
       .topbar-inner { padding: 10px 16px; }
-      .page-wrap { padding: 16px; }
+      .model-switcher-label { display: none; }
     }
   </style>
   {% block head_extra %}{% endblock %}
@@ -241,33 +335,99 @@
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <a href="{{ url_for('index') }}" class="brand">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="5" cy="6" r="2.2"/>
-          <circle cx="5" cy="18" r="2.2"/>
-          <circle cx="12" cy="12" r="2.2"/>
-          <circle cx="19" cy="6" r="2.2"/>
-          <circle cx="19" cy="18" r="2.2"/>
-          <path d="M7 7l3.3 3.4M7 17l3.3-3.4M13.8 10.6L17 7.4M13.8 13.4L17 16.6"/>
-        </svg>
-        <span>APRM · Redes Neurais</span>
-      </a>
+      <div class="topbar-left">
+        <button type="button" class="menu-toggle" id="btn-side-toggle" aria-label="Abrir menu de guias" aria-expanded="false">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"/>
+          </svg>
+        </button>
+        <a href="{{ url_for('index') }}" class="brand">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="5" cy="6" r="2.2"/>
+            <circle cx="5" cy="18" r="2.2"/>
+            <circle cx="12" cy="12" r="2.2"/>
+            <circle cx="19" cy="6" r="2.2"/>
+            <circle cx="19" cy="18" r="2.2"/>
+            <path d="M7 7l3.3 3.4M7 17l3.3-3.4M13.8 10.6L17 7.4M13.8 13.4L17 16.6"/>
+          </svg>
+          <span>APRM · Redes Neurais</span>
+        </a>
+      </div>
 
-      <nav class="nav" aria-label="Navegação principal">
-        <a href="{{ url_for('index') }}" class="nav-link {% if pagina_ativa == 'treinador' %}is-active{% endif %}">Treinador</a>
-        <a href="{{ url_for('explicacao_modelo', nome_modelo='perceptron') }}" class="nav-link {% if pagina_ativa == 'perceptron' %}is-active{% endif %}">Perceptron</a>
-        <a href="{{ url_for('explicacao_modelo', nome_modelo='mlp') }}" class="nav-link {% if pagina_ativa == 'mlp' %}is-active{% endif %}">MLP</a>
-        <a href="{{ url_for('explicacao_modelo', nome_modelo='cnn') }}" class="nav-link {% if pagina_ativa == 'cnn' %}is-active{% endif %}">CNN</a>
-      </nav>
+      <!-- Seletor de modelo no menu superior -->
+      <div class="model-switcher" role="navigation" aria-label="Seletor de modelo">
+        <span class="model-switcher-label">Modelo:</span>
+        {% if pagina_ativa == 'treinador' %}
+          <button type="button" class="model-tab {% if modelo_selecionado == 'perceptron' %}is-active{% endif %}" data-select-model="perceptron">Perceptron</button>
+          <button type="button" class="model-tab {% if modelo_selecionado == 'mlp' %}is-active{% endif %}" data-select-model="mlp">MLP</button>
+          <button type="button" class="model-tab {% if modelo_selecionado == 'cnn' %}is-active{% endif %}" data-select-model="cnn">CNN</button>
+        {% else %}
+          <a href="{{ url_for('index', modelo='perceptron') }}" class="model-tab">Perceptron</a>
+          <a href="{{ url_for('index', modelo='mlp') }}" class="model-tab">MLP</a>
+          <a href="{{ url_for('index', modelo='cnn') }}" class="model-tab">CNN</a>
+        {% endif %}
+      </div>
     </div>
   </header>
 
-  <main class="page-wrap">
-    {% block content %}{% endblock %}
-  </main>
+  <div class="app-shell">
+    <!-- Menu lateral com Treinador e Guias -->
+    <aside class="side-nav" id="side-nav" aria-label="Menu lateral">
+      <div class="side-nav-group">
+        <p class="side-nav-title">Aplicação</p>
+        <a href="{{ url_for('index') }}" class="side-link {% if pagina_ativa == 'treinador' %}is-active{% endif %}">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/>
+            <rect x="14" y="14" width="7" height="7" rx="1"/>
+          </svg>
+          Treinador
+        </a>
+      </div>
+
+      <div class="side-nav-group">
+        <p class="side-nav-title">Guias passo a passo</p>
+        <a href="{{ url_for('explicacao_modelo', nome_modelo='perceptron') }}" class="side-link {% if pagina_ativa == 'guia-perceptron' %}is-active{% endif %}">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+          </svg>
+          Perceptron
+        </a>
+        <a href="{{ url_for('explicacao_modelo', nome_modelo='mlp') }}" class="side-link {% if pagina_ativa == 'guia-mlp' %}is-active{% endif %}">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+          </svg>
+          MLP (Multicamadas)
+        </a>
+        <a href="{{ url_for('explicacao_modelo', nome_modelo='cnn') }}" class="side-link {% if pagina_ativa == 'guia-cnn' %}is-active{% endif %}">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+          </svg>
+          CNN (Convolucional)
+        </a>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
 
   <script>
     (function () {
+      var btnToggle = document.getElementById("btn-side-toggle");
+      var sideNav = document.getElementById("side-nav");
+      if (btnToggle && sideNav) {
+        btnToggle.addEventListener("click", function () {
+          var aberto = sideNav.classList.toggle("is-open");
+          btnToggle.setAttribute("aria-expanded", aberto ? "true" : "false");
+        });
+      }
+
       function fecharTodasAjudas(excetoBtn) {
         document.querySelectorAll(".help-btn").forEach(function (btn) {
           if (btn !== excetoBtn) {
