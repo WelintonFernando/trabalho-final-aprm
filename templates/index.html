@@ -1,315 +1,770 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Trabalho APRM — Análise de Redes Neurais</title>
-  <style>
-    :root {
-      --azul: #1f3864;
-      --azul-claro: #eef3fb;
-      --borda: #d4dce8;
-      --texto: #1e293b;
-      --erro-bg: #fdecea;
-      --erro-tx: #991b1b;
-    }
-    * { box-sizing: border-box; }
-    body {
-      font-family: "Segoe UI", Arial, sans-serif;
-      margin: 0;
-      padding: 24px;
-      background: #f6f8fb;
-      color: var(--texto);
-    }
-    .container { max-width: 1180px; margin: 0 auto; }
-    h1 { color: var(--azul); margin-top: 0; }
-    .subtitulo { color: #475569; margin-bottom: 20px; }
-    .card {
-      background: #fff;
-      border: 1px solid var(--borda);
-      border-radius: 10px;
-      padding: 20px;
-      margin-bottom: 20px;
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
-    }
-    .grid-form {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 14px;
-    }
-    label { display: block; font-size: 0.88rem; font-weight: 600; margin-bottom: 5px; }
-    input, select {
-      width: 100%;
-      padding: 8px 10px;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      font-size: 0.94rem;
-      background: #fff;
-    }
-    .btn {
-      margin-top: 16px;
-      background: var(--azul);
-      color: #fff;
-      border: none;
-      padding: 11px 22px;
-      border-radius: 7px;
-      font-size: 0.98rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .btn:hover { background: #16294b; }
-    .erro {
-      background: var(--erro-bg);
-      color: var(--erro-tx);
-      border: 1px solid #f5c2c0;
-      border-radius: 8px;
-      padding: 12px 16px;
-      margin-bottom: 18px;
-      font-weight: 500;
-    }
-    .metricas {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      gap: 12px;
-      margin-bottom: 18px;
-    }
-    .metrica-box {
-      background: var(--azul-claro);
-      border: 1px solid var(--borda);
-      border-radius: 8px;
-      padding: 12px;
-      text-align: center;
-    }
-    .metrica-valor { font-size: 1.4rem; font-weight: 700; color: var(--azul); }
-    .metrica-label { font-size: 0.82rem; color: #475569; margin-top: 2px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.92rem; }
-    th, td { border: 1px solid var(--borda); padding: 8px 10px; text-align: right; }
-    th { background: var(--azul); color: #fff; text-align: right; }
-    th:first-child, td:first-child { text-align: left; font-weight: 600; }
-    tr:last-child { background: #f1f5f9; font-weight: 700; }
-    .graficos-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
-      gap: 18px;
-      margin-top: 14px;
-    }
-    .grafico-item img { width: 100%; height: auto; border: 1px solid #e2e8f0; border-radius: 6px; }
-    #loading-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.45);
-      z-index: 999;
-      align-items: center;
-      justify-content: center;
-    }
-    .loading-box {
-      background: #fff;
-      padding: 24px 32px;
-      border-radius: 10px;
-      font-weight: 600;
-      color: var(--azul);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-    }
-    .dica { font-size: 0.8rem; color: #64748b; margin-top: 4px; }
-  </style>
-</head>
-<body>
-  <div id="loading-overlay">
-    <div class="loading-box">Treinando modelo e gerando gráficos... aguarde.</div>
+{% extends "base.html" %}
+
+{% block title %}Treinador · APRM Redes Neurais{% endblock %}
+
+{% macro rotulo_ajuda(chave, input_id, texto_label) %}
+  <div class="field-head">
+    <label for="{{ input_id }}">{{ texto_label }}</label>
+    <button
+      type="button"
+      class="help-btn"
+      aria-label="Ajuda sobre {{ texto_label }}"
+      aria-expanded="false"
+      aria-controls="help-{{ chave }}"
+    >?</button>
   </div>
+{% endmacro %}
 
-  <div class="container">
-    <h1>Análise de Redes Neurais (Perceptron, MLP e CNN)</h1>
-    <p class="subtitulo">Aprendizado de Máquina (PEPAPRM) — Visualização da evolução de pesos, bias e métricas</p>
+{% macro popover_ajuda(chave) %}
+  <div class="help-popover" id="help-{{ chave }}" role="region">
+    <strong>{{ ajuda[chave].titulo }}</strong>
+    <span>{{ ajuda[chave].texto }}</span>
+  </div>
+{% endmacro %}
 
-    {% if erro %}
-      <div class="erro">{{ erro }}</div>
-    {% endif %}
+{% block head_extra %}
+<style>
+  .workbench {
+    display: grid;
+    grid-template-columns: 375px minmax(0, 1fr);
+    gap: 22px;
+    align-items: start;
+  }
 
-    <form method="POST" enctype="multipart/form-data" class="card" id="form-treino">
-      <div class="grid-form">
-        <div>
-          <label for="modelo">Modelo</label>
-          <select name="modelo" id="modelo">
-            <option value="perceptron" {% if form.modelo == 'perceptron' %}selected{% endif %}>Perceptron (NumPy)</option>
-            <option value="mlp" {% if form.modelo == 'mlp' %}selected{% endif %}>MLP (Multicamadas)</option>
-            <option value="cnn" {% if form.modelo == 'cnn' %}selected{% endif %}>CNN (Convolucional)</option>
-          </select>
-        </div>
+  .sidebar {
+    position: sticky;
+    top: 76px;
+  }
 
-        <div>
-          <label for="base">Base de dados</label>
+  .panel-title {
+    margin: 0 0 4px 0;
+    font-size: 1.06rem;
+    font-weight: 700;
+    color: var(--primary);
+  }
+  .panel-sub {
+    margin: 0 0 16px 0;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+
+  .form-group {
+    border-top: 1px solid var(--border);
+    padding-top: 14px;
+    margin-top: 14px;
+    display: grid;
+    gap: 12px;
+  }
+  .form-group-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 0.02em;
+    margin: 0;
+  }
+
+  .two-cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  input, select {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 0.9rem;
+    color: var(--text);
+    background: var(--surface);
+  }
+  input[type="number"] {
+    font-family: var(--font-mono);
+    font-size: 0.88rem;
+  }
+  input:focus, select:focus {
+    outline: 2px solid #93B4D8;
+    outline-offset: 1px;
+    border-color: var(--primary);
+  }
+
+  .field-note {
+    margin-top: 4px;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+
+  /* Guia contextual da CNN */
+  .cnn-guide {
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-border);
+    border-radius: 7px;
+    padding: 12px 13px;
+    font-size: 0.83rem;
+    color: #134E4A;
+  }
+  .cnn-guide-title {
+    font-weight: 700;
+    margin: 0 0 6px 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .cnn-guide ul {
+    margin: 0 0 10px 0;
+    padding-left: 18px;
+  }
+  .cnn-guide li { margin-bottom: 3px; }
+  .cnn-warn {
+    background: #FFFBEB;
+    border: 1px solid #FDE68A;
+    color: #92400E;
+    padding: 6px 8px;
+    border-radius: 5px;
+    margin-bottom: 9px;
+    font-size: 0.8rem;
+    font-weight: 500;
+  }
+
+  .submit-area {
+    margin-top: 18px;
+    display: grid;
+    gap: 8px;
+  }
+  .submit-area .btn-primary { width: 100%; }
+  .learn-link {
+    text-align: center;
+    font-size: 0.84rem;
+    color: var(--primary);
+    font-weight: 500;
+  }
+
+  /* Área direita */
+  .canvas-stack {
+    display: grid;
+    gap: 18px;
+  }
+
+  .empty-state h2 {
+    margin: 0 0 6px 0;
+    font-size: 1.2rem;
+    color: var(--primary);
+  }
+  .empty-state p {
+    margin: 0 0 16px 0;
+    color: var(--text-muted);
+    font-size: 0.94rem;
+    max-width: 72ch;
+  }
+  .quick-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+  }
+  .quick-card {
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .quick-card h3 {
+    margin: 0 0 4px 0;
+    font-size: 0.95rem;
+    color: var(--primary);
+  }
+  .quick-card p {
+    margin: 0;
+    font-size: 0.84rem;
+    color: var(--text-muted);
+  }
+  .quick-card-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* Resultados */
+  .results-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .results-header h2 {
+    margin: 0 0 4px 0;
+    font-size: 1.18rem;
+    color: var(--primary);
+  }
+  .meta-line {
+    font-size: 0.84rem;
+    color: var(--text-muted);
+    margin: 0;
+  }
+
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .kpi {
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 13px 14px;
+  }
+  .kpi-label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+  .kpi-value {
+    margin-top: 3px;
+    font-family: var(--font-mono);
+    font-size: 1.45rem;
+    font-weight: 600;
+    color: var(--primary);
+  }
+
+  .section-heading {
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: var(--text);
+    margin: 0 0 10px 0;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    margin-bottom: 20px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.86rem;
+    font-family: var(--font-mono);
+  }
+  th, td {
+    padding: 8px 11px;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+    white-space: nowrap;
+  }
+  th {
+    background: var(--surface-subtle);
+    color: var(--primary);
+    font-family: var(--font-sans);
+    font-weight: 600;
+  }
+  th:first-child, td:first-child {
+    text-align: left;
+    font-weight: 600;
+  }
+  tbody tr:last-child {
+    background: #F1F5F9;
+    font-weight: 600;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+
+  .charts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(390px, 1fr));
+    gap: 16px;
+  }
+  .chart-card {
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 10px;
+    background: var(--surface);
+  }
+  .chart-card img {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 4px;
+  }
+
+  .is-hidden { display: none; }
+
+  /* Overlay de carregamento */
+  #loading-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(24, 34, 48, 0.45);
+    z-index: 999;
+    align-items: center;
+    justify-content: center;
+  }
+  .loading-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px 26px;
+    font-weight: 600;
+    color: var(--primary);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .spinner {
+    width: 18px;
+    height: 18px;
+    border: 2.5px solid var(--border);
+    border-top-color: var(--primary);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 980px) {
+    .workbench { grid-template-columns: 1fr; }
+    .sidebar { position: static; }
+    .kpis { grid-template-columns: 1fr; }
+    .charts-grid { grid-template-columns: 1fr; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="loading-overlay" role="status" aria-live="polite">
+  <div class="loading-box">
+    <span class="spinner" aria-hidden="true"></span>
+    <span>Treinando rede neural e gerando gráficos...</span>
+  </div>
+</div>
+
+<div class="workbench">
+  <!-- PAINEL DE CONFIGURAÇÃO -->
+  <aside class="panel sidebar">
+    <h1 class="panel-title">Configuração do Treino</h1>
+    <p class="panel-sub">Clique em <strong>?</strong> ao lado de qualquer campo para ver o que ele faz.</p>
+
+    <form method="POST" enctype="multipart/form-data" id="form-treino">
+      <!-- Modelo e Base -->
+      <div class="field">
+        {{ rotulo_ajuda("modelo", "modelo", "Modelo") }}
+        <select name="modelo" id="modelo">
+          <option value="perceptron" {% if form.modelo == 'perceptron' %}selected{% endif %}>Perceptron (NumPy)</option>
+          <option value="mlp" {% if form.modelo == 'mlp' %}selected{% endif %}>MLP (Multicamadas)</option>
+          <option value="cnn" {% if form.modelo == 'cnn' %}selected{% endif %}>CNN (Convolucional)</option>
+        </select>
+        {{ popover_ajuda("modelo") }}
+      </div>
+
+      <!-- Guia contextual da CNN -->
+      <div class="cnn-guide {% if form.modelo != 'cnn' %}is-hidden{% endif %}" id="cnn-guide">
+        <p class="cnn-guide-title">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/><path d="M12 10v6M12 7h.01"/>
+          </svg>
+          Como rodar a CNN sem erros
+        </p>
+        <ul>
+          <li>Use a base de imagens <strong>Dígitos 8×8</strong> (bases tabulares não têm vizinhança espacial).</li>
+          <li>Escolha uma ativação derivável (<strong>ReLU</strong>, Leaky ReLU, Sigmoide ou tanh).</li>
+          <li>Mantenha <strong>Épocas entre 1 e 30</strong>.</li>
+        </ul>
+        <div class="cnn-warn is-hidden" id="cnn-warn-msg"></div>
+        <button type="button" class="btn-secondary" id="btn-preset-cnn">Aplicar padrão recomendado para CNN</button>
+      </div>
+
+      <div class="form-group">
+        <p class="form-group-title">Dados e Ativação</p>
+
+        <div class="field">
+          {{ rotulo_ajuda("base", "base", "Base de dados") }}
           <select name="base" id="base">
             {% for chave, desc in bases.items() %}
               <option value="{{ chave }}" {% if form.base == chave %}selected{% endif %}>{{ desc }}</option>
             {% endfor %}
           </select>
+          {{ popover_ajuda("base") }}
         </div>
 
-        <div>
-          <label for="arquivo_csv">Arquivo CSV exclusivo (se selecionado)</label>
+        <div class="field {% if form.base != 'csv' %}is-hidden{% endif %}" id="campo-csv">
+          {{ rotulo_ajuda("arquivo_csv", "arquivo_csv", "Arquivo CSV exclusivo") }}
           <input type="file" name="arquivo_csv" id="arquivo_csv" accept=".csv">
-          <div class="dica">Atributos numéricos; última coluna = classe.</div>
+          <div class="field-note">Atributos numéricos; última coluna = classe.</div>
+          {{ popover_ajuda("arquivo_csv") }}
         </div>
 
-        <div>
-          <label for="ativacao">Função de ativação</label>
+        <div class="field">
+          {{ rotulo_ajuda("ativacao", "ativacao", "Função de ativação") }}
           <select name="ativacao" id="ativacao">
-            <option value="degrau" {% if form.ativacao == 'degrau' %}selected{% endif %}>Degrau (Perceptron)</option>
+            <option value="degrau" {% if form.ativacao == 'degrau' %}selected{% endif %}>Degrau (apenas Perceptron)</option>
             <option value="sigmoide" {% if form.ativacao == 'sigmoide' %}selected{% endif %}>Sigmoide</option>
             <option value="tanh" {% if form.ativacao == 'tanh' %}selected{% endif %}>Tangente Hiperbólica (tanh)</option>
-            <option value="relu" {% if form.ativacao == 'relu' %}selected{% endif %}>ReLU (MLP/CNN)</option>
-            <option value="leaky_relu" {% if form.ativacao == 'leaky_relu' %}selected{% endif %}>Leaky ReLU (MLP/CNN)</option>
+            <option value="relu" {% if form.ativacao == 'relu' %}selected{% endif %}>ReLU (MLP / CNN)</option>
+            <option value="leaky_relu" {% if form.ativacao == 'leaky_relu' %}selected{% endif %}>Leaky ReLU (MLP / CNN)</option>
           </select>
-        </div>
-
-        <div>
-          <label for="taxa_aprendizado">Taxa de aprendizado (η)</label>
-          <input type="number" step="0.0001" min="0.0001" max="10" name="taxa_aprendizado" id="taxa_aprendizado" value="{{ form.taxa_aprendizado }}">
-        </div>
-
-        <div>
-          <label for="epocas">Épocas</label>
-          <input type="number" min="1" max="200" name="epocas" id="epocas" value="{{ form.epocas }}">
-          <div class="dica">Máx. 200 (Perceptron/MLP) ou 30 (CNN).</div>
-        </div>
-
-        <div>
-          <label for="tamanho_lote">Tamanho do lote (batch)</label>
-          <input type="number" min="1" max="512" name="tamanho_lote" id="tamanho_lote" value="{{ form.tamanho_lote }}">
-        </div>
-
-        <div>
-          <label for="proporcao_teste">Proporção de teste</label>
-          <input type="number" step="0.05" min="0.05" max="0.5" name="proporcao_teste" id="proporcao_teste" value="{{ form.proporcao_teste }}">
-        </div>
-
-        <div>
-          <label for="seed">Semente aleatória (seed)</label>
-          <input type="number" name="seed" id="seed" value="{{ form.seed }}">
-        </div>
-
-        <div>
-          <label for="camadas_ocultas">MLP — Camadas ocultas</label>
-          <input type="number" min="1" max="5" name="camadas_ocultas" id="camadas_ocultas" value="{{ form.camadas_ocultas }}">
-        </div>
-
-        <div>
-          <label for="neuronios_oculta">MLP — Neurônios por camada</label>
-          <input type="number" min="2" max="256" name="neuronios_oculta" id="neuronios_oculta" value="{{ form.neuronios_oculta }}">
-        </div>
-
-        <div>
-          <label for="num_filtros">CNN — Número de filtros</label>
-          <input type="number" min="2" max="32" name="num_filtros" id="num_filtros" value="{{ form.num_filtros }}">
-        </div>
-
-        <div>
-          <label for="tamanho_kernel">CNN — Tamanho do kernel</label>
-          <input type="number" min="2" max="5" name="tamanho_kernel" id="tamanho_kernel" value="{{ form.tamanho_kernel }}">
-        </div>
-
-        <div>
-          <label for="neuronio_idx">Índice do neurônio analisado (0..K-1)</label>
-          <input type="number" min="0" name="neuronio_idx" id="neuronio_idx" value="{{ form.neuronio_idx }}">
-        </div>
-
-        <div>
-          <label for="attr1">Fronteira Perceptron — Atributo X (índice)</label>
-          <input type="number" min="0" name="attr1" id="attr1" value="{{ form.attr1 }}">
-        </div>
-
-        <div>
-          <label for="attr2">Fronteira Perceptron — Atributo Y (índice)</label>
-          <input type="number" min="0" name="attr2" id="attr2" value="{{ form.attr2 }}">
+          {{ popover_ajuda("ativacao") }}
         </div>
       </div>
 
-      <button type="submit" class="btn">Treinar e Analisar</button>
-    </form>
+      <div class="form-group">
+        <p class="form-group-title">Hiperparâmetros de Treinamento</p>
 
-    {% if resultado %}
-      <div class="card">
-        <h2>Resultados — {{ resultado.modelo }} | {{ resultado.base }} (ativação: {{ resultado.ativacao }})</h2>
-        <p class="dica">
-          Treino: {{ resultado.n_treino }} amostras | Teste: {{ resultado.n_teste }} amostras |
-          Atributos: {{ resultado.n_atributos }} | Classes: {{ resultado.n_classes }} |
-          Neurônios na camada exibida: {{ resultado.n_neuronios }} (exibindo índice {{ resultado.neuronio_idx }})
-        </p>
+        <div class="two-cols">
+          <div class="field">
+            {{ rotulo_ajuda("taxa_aprendizado", "taxa_aprendizado", "Taxa (η)") }}
+            <input type="number" step="0.0001" min="0.0001" max="10" name="taxa_aprendizado" id="taxa_aprendizado" value="{{ form.taxa_aprendizado }}">
+            {{ popover_ajuda("taxa_aprendizado") }}
+          </div>
 
-        <div class="metricas">
-          <div class="metrica-box">
-            <div class="metrica-valor">{{ resultado.acuracia_treino }}</div>
-            <div class="metrica-label">Acurácia de Treino</div>
-          </div>
-          <div class="metrica-box">
-            <div class="metrica-valor">{{ resultado.acuracia_teste }}</div>
-            <div class="metrica-label">Acurácia de Teste</div>
-          </div>
-          <div class="metrica-box">
-            <div class="metrica-valor">{{ resultado.perda_final }}</div>
-            <div class="metrica-label">Perda Final</div>
+          <div class="field">
+            {{ rotulo_ajuda("epocas", "epocas", "Épocas") }}
+            <input type="number" min="1" max="200" name="epocas" id="epocas" value="{{ form.epocas }}">
+            {{ popover_ajuda("epocas") }}
           </div>
         </div>
 
-        <h3>Parâmetros do neurônio {{ resultado.neuronio_idx + 1 }} ao longo das épocas</h3>
-        <table>
-          <thead>
-            <tr>
-              {% for col in resultado.tabela_parametros.colunas %}
-                <th>{{ col }}</th>
-              {% endfor %}
-            </tr>
-          </thead>
-          <tbody>
-            {% for linha in resultado.tabela_parametros.linhas %}
+        <div class="two-cols">
+          <div class="field">
+            {{ rotulo_ajuda("tamanho_lote", "tamanho_lote", "Tamanho do lote") }}
+            <input type="number" min="1" max="512" name="tamanho_lote" id="tamanho_lote" value="{{ form.tamanho_lote }}">
+            {{ popover_ajuda("tamanho_lote") }}
+          </div>
+
+          <div class="field">
+            {{ rotulo_ajuda("proporcao_teste", "proporcao_teste", "Proporção teste") }}
+            <input type="number" step="0.05" min="0.05" max="0.5" name="proporcao_teste" id="proporcao_teste" value="{{ form.proporcao_teste }}">
+            {{ popover_ajuda("proporcao_teste") }}
+          </div>
+        </div>
+
+        <div class="field">
+          {{ rotulo_ajuda("seed", "seed", "Semente aleatória (seed)") }}
+          <input type="number" name="seed" id="seed" value="{{ form.seed }}">
+          {{ popover_ajuda("seed") }}
+        </div>
+      </div>
+
+      <div class="form-group">
+        <p class="form-group-title">Parâmetros do Modelo e Inspeção</p>
+
+        <div class="two-cols {% if form.modelo != 'mlp' %}is-hidden{% endif %}" id="mlp-fields">
+          <div class="field">
+            {{ rotulo_ajuda("camadas_ocultas", "camadas_ocultas", "Camadas ocultas") }}
+            <input type="number" min="1" max="5" name="camadas_ocultas" id="camadas_ocultas" value="{{ form.camadas_ocultas }}">
+            {{ popover_ajuda("camadas_ocultas") }}
+          </div>
+
+          <div class="field">
+            {{ rotulo_ajuda("neuronios_oculta", "neuronios_oculta", "Neurônios/camada") }}
+            <input type="number" min="2" max="256" name="neuronios_oculta" id="neuronios_oculta" value="{{ form.neuronios_oculta }}">
+            {{ popover_ajuda("neuronios_oculta") }}
+          </div>
+        </div>
+
+        <div class="two-cols {% if form.modelo != 'cnn' %}is-hidden{% endif %}" id="cnn-fields">
+          <div class="field">
+            {{ rotulo_ajuda("num_filtros", "num_filtros", "Nº de filtros") }}
+            <input type="number" min="2" max="32" name="num_filtros" id="num_filtros" value="{{ form.num_filtros }}">
+            {{ popover_ajuda("num_filtros") }}
+          </div>
+
+          <div class="field">
+            {{ rotulo_ajuda("tamanho_kernel", "tamanho_kernel", "Kernel (k×k)") }}
+            <input type="number" min="2" max="5" name="tamanho_kernel" id="tamanho_kernel" value="{{ form.tamanho_kernel }}">
+            {{ popover_ajuda("tamanho_kernel") }}
+          </div>
+        </div>
+
+        <div class="two-cols {% if form.modelo != 'perceptron' %}is-hidden{% endif %}" id="perceptron-fields">
+          <div class="field">
+            {{ rotulo_ajuda("attr1", "attr1", "Fronteira X (índice)") }}
+            <input type="number" min="0" name="attr1" id="attr1" value="{{ form.attr1 }}">
+            {{ popover_ajuda("attr1") }}
+          </div>
+
+          <div class="field">
+            {{ rotulo_ajuda("attr2", "attr2", "Fronteira Y (índice)") }}
+            <input type="number" min="0" name="attr2" id="attr2" value="{{ form.attr2 }}">
+            {{ popover_ajuda("attr2") }}
+          </div>
+        </div>
+        <div class="field-note {% if form.modelo != 'perceptron' %}is-hidden{% endif %}" id="attr-preview"></div>
+
+        <div class="field">
+          {{ rotulo_ajuda("neuronio_idx", "neuronio_idx", "Índice do neurônio / filtro") }}
+          <input type="number" min="0" name="neuronio_idx" id="neuronio_idx" value="{{ form.neuronio_idx }}">
+          {{ popover_ajuda("neuronio_idx") }}
+        </div>
+      </div>
+
+      <div class="submit-area">
+        <button type="submit" class="btn-primary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <polygon points="6 4 20 12 6 20 6 4"/>
+          </svg>
+          Treinar e Analisar
+        </button>
+        <a href="{{ url_for('explicacao_modelo', nome_modelo=form.modelo) }}" class="learn-link" id="link-explicacao">
+          Ver explicação passo a passo deste modelo
+        </a>
+      </div>
+    </form>
+  </aside>
+
+  <!-- ÁREA DE RESULTADOS -->
+  <section class="canvas-stack">
+    {% if erro %}
+      <div class="alert-error" role="alert">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>
+        </svg>
+        <div>{{ erro }}</div>
+      </div>
+    {% endif %}
+
+    {% if resultado %}
+      <div class="panel">
+        <div class="results-header">
+          <div>
+            <h2>{{ resultado.modelo }} · {{ resultado.base }}</h2>
+            <p class="meta-line">
+              Ativação: <strong>{{ resultado.ativacao }}</strong> ·
+              Treino: {{ resultado.n_treino }} amostras ·
+              Teste: {{ resultado.n_teste }} amostras ·
+              Atributos: {{ resultado.n_atributos }} ·
+              Classes: {{ resultado.n_classes }}
+            </p>
+          </div>
+          <a href="{{ url_for('explicacao_modelo', nome_modelo=resultado.modelo_tipo) }}" class="btn-secondary">
+            Como funciona este modelo
+          </a>
+        </div>
+
+        <div class="kpis">
+          <div class="kpi">
+            <div class="kpi-label">Acurácia de Treino</div>
+            <div class="kpi-value">{{ resultado.acuracia_treino }}</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Acurácia de Teste</div>
+            <div class="kpi-value">{{ resultado.acuracia_teste }}</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Perda Final</div>
+            <div class="kpi-value">{{ resultado.perda_final }}</div>
+          </div>
+        </div>
+
+        <h3 class="section-heading">
+          Evolução de bias e pesos — {% if resultado.modelo_tipo == 'cnn' %}Filtro{% else %}Neurônio{% endif %} {{ resultado.neuronio_idx + 1 }} (de {{ resultado.n_neuronios }})
+        </h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
               <tr>
-                {% for cel in linha %}
-                  <td>{{ cel }}</td>
+                {% for col in resultado.tabela_parametros.colunas %}
+                  <th>{{ col }}</th>
                 {% endfor %}
               </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {% for linha in resultado.tabela_parametros.linhas %}
+                <tr>
+                  {% for cel in linha %}
+                    <td>{{ cel }}</td>
+                  {% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
 
-        <div class="graficos-grid">
-          <div class="grafico-item">
-            <img src="data:image/png;base64,{{ resultado.img_perda_acc }}" alt="Perda e Acurácia">
+        <div class="charts-grid">
+          <div class="chart-card">
+            <img src="data:image/png;base64,{{ resultado.img_perda_acc }}" alt="Gráfico de perda e acurácia por época">
           </div>
-          <div class="grafico-item">
-            <img src="data:image/png;base64,{{ resultado.img_confusao }}" alt="Matriz de Confusão">
+          <div class="chart-card">
+            <img src="data:image/png;base64,{{ resultado.img_confusao }}" alt="Matriz de confusão no conjunto de teste">
           </div>
-          <div class="grafico-item">
-            <img src="data:image/png;base64,{{ resultado.img_evolucao }}" alt="Evolução dos Pesos">
+          <div class="chart-card">
+            <img src="data:image/png;base64,{{ resultado.img_evolucao }}" alt="Evolução dos pesos e bias ao longo das épocas">
           </div>
-          <div class="grafico-item">
-            <img src="data:image/png;base64,{{ resultado.img_norma }}" alt="Norma da Variação">
+          <div class="chart-card">
+            <img src="data:image/png;base64,{{ resultado.img_norma }}" alt="Norma da variação dos pesos por camada">
           </div>
           {% if resultado.img_fronteira %}
-            <div class="grafico-item">
-              <img src="data:image/png;base64,{{ resultado.img_fronteira }}" alt="Fronteira de Decisão">
+            <div class="chart-card">
+              <img src="data:image/png;base64,{{ resultado.img_fronteira }}" alt="Fronteira de decisão do Perceptron">
             </div>
           {% endif %}
           {% if resultado.img_mapa_calor %}
-            <div class="grafico-item">
-              <img src="data:image/png;base64,{{ resultado.img_mapa_calor }}" alt="Mapa de Calor dos Pesos">
+            <div class="chart-card">
+              <img src="data:image/png;base64,{{ resultado.img_mapa_calor }}" alt="Mapa de calor dos pesos inicial e final">
             </div>
           {% endif %}
           {% if resultado.img_filtros_cnn %}
-            <div class="grafico-item">
-              <img src="data:image/png;base64,{{ resultado.img_filtros_cnn }}" alt="Filtros da CNN Antes e Depois">
+            <div class="chart-card">
+              <img src="data:image/png;base64,{{ resultado.img_filtros_cnn }}" alt="Filtros da CNN antes e depois do treinamento">
             </div>
           {% endif %}
         </div>
       </div>
-    {% endif %}
-  </div>
+    {% else %}
+      <div class="panel empty-state">
+        <h2>Inspecione o aprendizado por dentro</h2>
+        <p>
+          Escolha o modelo, a base de dados e os hiperparâmetros no painel à esquerda e clique em <strong>Treinar e Analisar</strong>.
+          Em vez de exibir apenas a acurácia final, a ferramenta registra pesos, bias e normas ao fim de cada época para você interpretar o treinamento.
+        </p>
 
-  <script>
+        <div class="quick-cards">
+          <div class="quick-card">
+            <div>
+              <h3>Perceptron (NumPy)</h3>
+              <p>Modelo de camada única com ativações degrau, sigmoide ou tanh e reta de fronteira de decisão.</p>
+            </div>
+            <div class="quick-card-actions">
+              <a href="{{ url_for('explicacao_modelo', nome_modelo='perceptron') }}" class="btn-secondary">Ler passo a passo</a>
+            </div>
+          </div>
+
+          <div class="quick-card">
+            <div>
+              <h3>MLP (Multicamadas)</h3>
+              <p>Camadas ocultas configuráveis com ReLU, Leaky ReLU, tanh ou sigmoide e mapa de calor de pesos.</p>
+            </div>
+            <div class="quick-card-actions">
+              <a href="{{ url_for('explicacao_modelo', nome_modelo='mlp') }}" class="btn-secondary">Ler passo a passo</a>
+            </div>
+          </div>
+
+          <div class="quick-card">
+            <div>
+              <h3>CNN (Convolucional)</h3>
+              <p>Para imagens <strong>Dígitos 8×8</strong> e até <strong>30 épocas</strong>. Mostra os filtros (kernels) antes e depois do treino.</p>
+            </div>
+            <div class="quick-card-actions">
+              <button type="button" class="btn-secondary" id="btn-card-cnn">Selecionar CNN pronta</button>
+              <a href="{{ url_for('explicacao_modelo', nome_modelo='cnn') }}" class="btn-secondary">Passo a passo</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+  (function () {
+    var atributosBases = {{ atributos_bases | tojson }};
+    var selModelo = document.getElementById("modelo");
+    var selBase = document.getElementById("base");
+    var selAtiv = document.getElementById("ativacao");
+    var inputEpocas = document.getElementById("epocas");
+    var inputLote = document.getElementById("tamanho_lote");
+    var inputFiltros = document.getElementById("num_filtros");
+    var inputKernel = document.getElementById("tamanho_kernel");
+    var inputAttr1 = document.getElementById("attr1");
+    var inputAttr2 = document.getElementById("attr2");
+
+    var cnnGuide = document.getElementById("cnn-guide");
+    var cnnWarn = document.getElementById("cnn-warn-msg");
+    var campoCsv = document.getElementById("campo-csv");
+    var mlpFields = document.getElementById("mlp-fields");
+    var cnnFields = document.getElementById("cnn-fields");
+    var percFields = document.getElementById("perceptron-fields");
+    var attrPreview = document.getElementById("attr-preview");
+    var linkExplicacao = document.getElementById("link-explicacao");
+
+    function atualizarInterface() {
+      var m = selModelo.value;
+      var b = selBase.value;
+
+      cnnGuide.classList.toggle("is-hidden", m !== "cnn");
+      mlpFields.classList.toggle("is-hidden", m !== "mlp");
+      cnnFields.classList.toggle("is-hidden", m !== "cnn");
+      percFields.classList.toggle("is-hidden", m !== "perceptron");
+      attrPreview.classList.toggle("is-hidden", m !== "perceptron");
+      campoCsv.classList.toggle("is-hidden", b !== "csv");
+
+      linkExplicacao.href = "/modelo/" + encodeURIComponent(m);
+
+      // Aviso ao vivo se configuracao atual da CNN vai disparar erro
+      if (m === "cnn") {
+        var avisos = [];
+        if (b !== "digits") {
+          avisos.push("Base atual é tabular; mude para Dígitos 8×8.");
+        }
+        if (selAtiv.value === "degrau") {
+          avisos.push("Degrau não funciona na CNN; escolha ReLU, Leaky ReLU, Sigmoide ou tanh.");
+        }
+        var ep = parseInt(inputEpocas.value || "0", 10);
+        if (ep > 30 || ep < 1) {
+          avisos.push("Épocas está em " + ep + "; a CNN aceita no máximo 30.");
+        }
+        if (avisos.length > 0) {
+          cnnWarn.textContent = "Atenção: " + avisos.join(" ");
+          cnnWarn.classList.remove("is-hidden");
+        } else {
+          cnnWarn.classList.add("is-hidden");
+        }
+      }
+
+      // Mostra nomes dos atributos selecionados na fronteira do Perceptron
+      if (m === "perceptron") {
+        var lista = atributosBases[b];
+        if (lista && lista.length > 1) {
+          var i1 = Math.max(0, Math.min(parseInt(inputAttr1.value || "0", 10), lista.length - 1));
+          var i2 = Math.max(0, Math.min(parseInt(inputAttr2.value || "1", 10), lista.length - 1));
+          attrPreview.textContent = "Eixos: X[" + i1 + "] = " + lista[i1] + " · Y[" + i2 + "] = " + lista[i2];
+        } else if (b === "csv") {
+          attrPreview.textContent = "No CSV, os índices começam em 0 (primeira coluna numérica).";
+        } else {
+          attrPreview.textContent = "";
+        }
+      }
+    }
+
+    function aplicarPadraoCNN() {
+      selModelo.value = "cnn";
+      selBase.value = "digits";
+      if (selAtiv.value === "degrau") {
+        selAtiv.value = "relu";
+      }
+      if (selAtiv.value !== "relu" && selAtiv.value !== "leaky_relu" && selAtiv.value !== "sigmoide" && selAtiv.value !== "tanh") {
+        selAtiv.value = "relu";
+      } else if (selAtiv.value === "sigmoide") {
+        selAtiv.value = "relu";
+      }
+      inputEpocas.value = "15";
+      inputLote.value = "32";
+      inputFiltros.value = "4";
+      inputKernel.value = "3";
+      atualizarInterface();
+    }
+
+    [selModelo, selBase, selAtiv, inputEpocas, inputAttr1, inputAttr2].forEach(function (el) {
+      if (el) el.addEventListener("change", atualizarInterface);
+      if (el) el.addEventListener("input", atualizarInterface);
+    });
+
+    var btnPreset = document.getElementById("btn-preset-cnn");
+    if (btnPreset) btnPreset.addEventListener("click", aplicarPadraoCNN);
+
+    var btnCardCnn = document.getElementById("btn-card-cnn");
+    if (btnCardCnn) btnCardCnn.addEventListener("click", aplicarPadraoCNN);
+
     document.getElementById("form-treino").addEventListener("submit", function () {
       document.getElementById("loading-overlay").style.display = "flex";
     });
-  </script>
-</body>
-</html>
+
+    atualizarInterface();
+  })();
+</script>
+{% endblock %}

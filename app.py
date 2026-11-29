@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from flask import Flask, render_template, request
+from flask import Flask, abort, render_template, request
+from sklearn.datasets import load_breast_cancer, load_iris
 
 from dados import BASES_DISPONIVEIS, ErroDados, carregar_base
 from graficos import (
@@ -18,6 +19,79 @@ from graficos import (
 from modelos import CNNTorch, ErroModelo, MLPTorch, PerceptronNumPy
 
 app = Flask(__name__)
+
+ATRIBUTOS_BASES = {
+    "iris": list(load_iris().feature_names),
+    "breast_cancer": list(load_breast_cancer().feature_names),
+    "digits": [f"pixel_{i} (8×8)" for i in range(64)],
+}
+
+PARAMETROS_AJUDA = {
+    "modelo": {
+        "titulo": "Modelo de Rede Neural",
+        "texto": "Escolhe a arquitetura treinada: Perceptron (1 camada em NumPy, separação linear), MLP (múltiplas camadas densas para padrões não lineares) ou CNN (convolução 2D para imagens).",
+    },
+    "base": {
+        "titulo": "Base de Dados",
+        "texto": "Define o conjunto de entrada. Bases tabulares (Iris, Câncer de Mama e CSV exclusivo) funcionam com Perceptron e MLP; Dígitos 8×8 é uma base de imagens e permite também treinar a CNN.",
+    },
+    "arquivo_csv": {
+        "titulo": "Arquivo CSV Exclusivo",
+        "texto": "Envie seu arquivo .csv quando selecionar a opção CSV. Todas as colunas de atributos devem ser numéricas (sem nulos) e a última coluna deve conter a classe alvo.",
+    },
+    "ativacao": {
+        "titulo": "Função de Ativação",
+        "texto": "Transforma a soma ponderada z do neurônio. Degrau produz 0 ou 1 (apenas Perceptron). Sigmoide e tanh produzem saídas suaves. ReLU e Leaky ReLU aceleram o aprendizado por gradiente em MLP e CNN.",
+    },
+    "taxa_aprendizado": {
+        "titulo": "Taxa de Aprendizado (η)",
+        "texto": "Controla o tamanho do passo de ajuste dos pesos a cada atualização. Valores muito baixos (ex.: 0,001) deixam o treino lento; valores altos (ex.: 1,0) podem causar oscilações na perda.",
+    },
+    "epocas": {
+        "titulo": "Número de Épocas",
+        "texto": "Quantas passagens completas pelo conjunto de treino serão feitas. Mais épocas permitem maior ajuste, mas podem causar sobreajuste. Limite: até 200 (Perceptron/MLP) ou até 30 (CNN).",
+    },
+    "tamanho_lote": {
+        "titulo": "Tamanho do Lote (Batch)",
+        "texto": "Quantidade de amostras usadas antes de atualizar os pesos. Lote igual a 1 atualiza amostra por amostra (útil para conferir o cálculo manual); lotes maiores estabilizam o gradiente.",
+    },
+    "proporcao_teste": {
+        "titulo": "Proporção de Teste",
+        "texto": "Fração dos dados separada para avaliar a generalização após o treino (ex.: 0,25 separa 25% para teste e 75% para treino). A padronização é calculada apenas no treino.",
+    },
+    "seed": {
+        "titulo": "Semente Aleatória (Seed)",
+        "texto": "Número fixo que garante reprodutibilidade na divisão treino/teste, no embaralhamento dos lotes e nos pesos iniciais. Com a mesma semente, os resultados se repetem.",
+    },
+    "camadas_ocultas": {
+        "titulo": "Camadas Ocultas (MLP)",
+        "texto": "Quantidade de camadas intermediárias entre a entrada e a saída (1 a 5). Mais camadas permitem aprender fronteiras mais complexas, porém exigem mais cuidado com taxa e épocas.",
+    },
+    "neuronios_oculta": {
+        "titulo": "Neurônios por Camada (MLP)",
+        "texto": "Quantos neurônios existem em cada camada oculta (2 a 256). Mais neurônios aumentam a capacidade do modelo, mas também o risco de memorizar ruídos do treino.",
+    },
+    "num_filtros": {
+        "titulo": "Número de Filtros (CNN)",
+        "texto": "Quantidade de kernels independentes aprendidos pela camada convolucional (2 a 32). Cada filtro se especializa em detectar um padrão local diferente, como bordas ou traços.",
+    },
+    "tamanho_kernel": {
+        "titulo": "Tamanho do Kernel (CNN)",
+        "texto": "Dimensão espacial k×k da janela que desliza sobre a imagem (2 a 5). Kernels 3×3 capturam bem traços locais com poucos parâmetros.",
+    },
+    "neuronio_idx": {
+        "titulo": "Índice do Neurônio / Filtro",
+        "texto": "Seleciona qual neurônio (ou qual filtro, na CNN) terá seu bias e primeiros pesos exibidos na tabela época a época e no gráfico de trajetória (índice 0 é o primeiro).",
+    },
+    "attr1": {
+        "titulo": "Atributo X da Fronteira (Perceptron)",
+        "texto": "Índice da coluna usada no eixo horizontal (X) para desenhar as retas de fronteira de decisão do Perceptron em épocas selecionadas.",
+    },
+    "attr2": {
+        "titulo": "Atributo Y da Fronteira (Perceptron)",
+        "texto": "Índice da coluna usada no eixo vertical (Y) para desenhar as retas de fronteira de decisão do Perceptron junto com o Atributo X.",
+    },
+}
 
 
 def _parse_float(valor: str, nome: str) -> float:
@@ -39,13 +113,22 @@ def index():
     resultado = None
     erro = None
 
+    modelo_query = request.args.get("modelo", "perceptron")
+    if modelo_query not in ("perceptron", "mlp", "cnn"):
+        modelo_query = "perceptron"
+
+    padrao_base = "digits" if modelo_query == "cnn" else "iris"
+    padrao_ativ = "relu" if modelo_query in ("mlp", "cnn") else "sigmoide"
+    padrao_epocas = "15" if modelo_query == "cnn" else "50"
+    padrao_lote = "32" if modelo_query == "cnn" else "16"
+
     form_vals = {
-        "modelo": request.form.get("modelo", "perceptron"),
-        "base": request.form.get("base", "iris"),
-        "ativacao": request.form.get("ativacao", "sigmoide"),
+        "modelo": request.form.get("modelo", modelo_query),
+        "base": request.form.get("base", padrao_base),
+        "ativacao": request.form.get("ativacao", padrao_ativ),
         "taxa_aprendizado": request.form.get("taxa_aprendizado", "0.1"),
-        "epocas": request.form.get("epocas", "50"),
-        "tamanho_lote": request.form.get("tamanho_lote", "16"),
+        "epocas": request.form.get("epocas", padrao_epocas),
+        "tamanho_lote": request.form.get("tamanho_lote", padrao_lote),
         "proporcao_teste": request.form.get("proporcao_teste", "0.25"),
         "seed": request.form.get("seed", "42"),
         "camadas_ocultas": request.form.get("camadas_ocultas", "1"),
@@ -81,8 +164,6 @@ def index():
             )
 
             if modelo_tipo == "perceptron":
-                if dados.tipo == "imagem" and base_nome == "digits":
-                    pass  # Digits 8x8 achatado (64 pixels) é aceito pelo Perceptron
                 modelo = PerceptronNumPy(
                     n_entradas=dados.X_treino.shape[1],
                     n_classes=dados.n_classes,
@@ -113,8 +194,8 @@ def index():
             elif modelo_tipo == "cnn":
                 if dados.tipo != "imagem" or dados.formato_imagem is None:
                     raise ErroModelo(
-                        "A CNN requer uma base de imagens (ex.: Dígitos 8x8). "
-                        "A base selecionada é tabular."
+                        "A CNN requer uma base de imagens (selecione 'Dígitos 8x8 / load_digits'). "
+                        "A base selecionada atualmente é tabular."
                     )
                 num_filtros = _parse_int(form_vals["num_filtros"], "Número de filtros")
                 tamanho_kernel = _parse_int(form_vals["tamanho_kernel"], "Tamanho do kernel")
@@ -137,6 +218,7 @@ def index():
             neuronio_idx = max(0, min(neuronio_idx, n_neuronios - 1))
 
             resultado = {
+                "modelo_tipo": modelo_tipo,
                 "modelo": res_treino.modelo_nome,
                 "base": dados.nome,
                 "ativacao": res_treino.ativacao,
@@ -155,8 +237,12 @@ def index():
                 "img_confusao": grafico_matriz_confusao(res_treino),
                 "img_evolucao": grafico_evolucao_parametros(res_treino, neuronio_idx=neuronio_idx),
                 "img_norma": grafico_norma_variacao(res_treino),
-                "img_fronteira": grafico_fronteira_perceptron(
-                    res_treino, attr1_idx=attr1, attr2_idx=attr2, neuronio_idx=neuronio_idx
+                "img_fronteira": (
+                    grafico_fronteira_perceptron(
+                        res_treino, attr1_idx=attr1, attr2_idx=attr2, neuronio_idx=neuronio_idx
+                    )
+                    if modelo_tipo == "perceptron"
+                    else None
                 ),
                 "img_mapa_calor": (
                     grafico_mapa_calor_pesos(res_treino) if modelo_tipo == "mlp" else None
@@ -173,10 +259,24 @@ def index():
 
     return render_template(
         "index.html",
+        pagina_ativa="treinador",
         bases=BASES_DISPONIVEIS,
+        atributos_bases=ATRIBUTOS_BASES,
+        ajuda=PARAMETROS_AJUDA,
         form=form_vals,
         resultado=resultado,
         erro=erro,
+    )
+
+
+@app.route("/modelo/<nome_modelo>")
+def explicacao_modelo(nome_modelo: str):
+    if nome_modelo not in ("perceptron", "mlp", "cnn"):
+        abort(404)
+    return render_template(
+        "explicacao_modelo.html",
+        pagina_ativa=nome_modelo,
+        modelo_ativo=nome_modelo,
     )
 
 

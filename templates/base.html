@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}APRM · Análise de Redes Neurais{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #F4F6F8;
+      --surface: #FFFFFF;
+      --surface-subtle: #F8FAFC;
+      --border: #DCE2E8;
+      --border-strong: #BFC9D4;
+      --primary: #1B365D;
+      --primary-hover: #132846;
+      --accent: #0F766E;
+      --accent-bg: #F0FDFA;
+      --accent-border: #99F6E4;
+      --text: #182230;
+      --text-muted: #526071;
+      --error-text: #B42318;
+      --error-bg: #FEF3F2;
+      --error-border: #FECDCA;
+      --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-mono: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--primary); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* Barra superior */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .topbar-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 0 24px;
+      min-height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 0.98rem;
+      color: var(--primary);
+      text-decoration: none;
+    }
+    .brand:hover { text-decoration: none; }
+    .brand svg { color: var(--accent); flex-shrink: 0; }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .nav-link {
+      padding: 8px 13px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      text-decoration: none;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .nav-link:hover {
+      background: var(--surface-subtle);
+      color: var(--text);
+      text-decoration: none;
+    }
+    .nav-link.is-active {
+      background: #EAF0F6;
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    /* Container principal */
+    .page-wrap {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--primary);
+      color: #FFFFFF;
+      border: 1px solid var(--primary);
+      border-radius: 6px;
+      padding: 10px 18px;
+      font-family: inherit;
+      font-size: 0.94rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      text-decoration: none;
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--surface);
+      color: var(--primary);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 7px 13px;
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn-secondary:hover {
+      background: var(--surface-subtle);
+      text-decoration: none;
+    }
+
+    /* Alertas */
+    .alert-error {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: var(--error-bg);
+      color: var(--error-text);
+      border: 1px solid var(--error-border);
+      border-radius: 8px;
+      padding: 12px 15px;
+      margin-bottom: 18px;
+      font-size: 0.92rem;
+      font-weight: 500;
+    }
+    .alert-error svg { flex-shrink: 0; margin-top: 2px; }
+
+    /* Ajuda (?) por parâmetro */
+    .field {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+    .field-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+    .field-head label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+      margin: 0;
+    }
+    .help-btn {
+      width: 19px;
+      height: 19px;
+      border-radius: 50%;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .help-btn:hover,
+    .help-btn[aria-expanded="true"] {
+      border-color: var(--primary);
+      background: var(--primary);
+      color: #FFFFFF;
+    }
+    .help-popover {
+      display: none;
+      margin-top: 6px;
+      padding: 10px 12px;
+      background: #182230;
+      color: #F8FAFC;
+      border-radius: 6px;
+      font-size: 0.81rem;
+      line-height: 1.45;
+    }
+    .help-popover.is-open { display: block; }
+    .help-popover strong {
+      display: block;
+      font-size: 0.82rem;
+      margin-bottom: 3px;
+      color: #FFFFFF;
+    }
+
+    @media (max-width: 720px) {
+      .topbar-inner { padding: 10px 16px; }
+      .page-wrap { padding: 16px; }
+    }
+  </style>
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="{{ url_for('index') }}" class="brand">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="5" cy="6" r="2.2"/>
+          <circle cx="5" cy="18" r="2.2"/>
+          <circle cx="12" cy="12" r="2.2"/>
+          <circle cx="19" cy="6" r="2.2"/>
+          <circle cx="19" cy="18" r="2.2"/>
+          <path d="M7 7l3.3 3.4M7 17l3.3-3.4M13.8 10.6L17 7.4M13.8 13.4L17 16.6"/>
+        </svg>
+        <span>APRM · Redes Neurais</span>
+      </a>
+
+      <nav class="nav" aria-label="Navegação principal">
+        <a href="{{ url_for('index') }}" class="nav-link {% if pagina_ativa == 'treinador' %}is-active{% endif %}">Treinador</a>
+        <a href="{{ url_for('explicacao_modelo', nome_modelo='perceptron') }}" class="nav-link {% if pagina_ativa == 'perceptron' %}is-active{% endif %}">Perceptron</a>
+        <a href="{{ url_for('explicacao_modelo', nome_modelo='mlp') }}" class="nav-link {% if pagina_ativa == 'mlp' %}is-active{% endif %}">MLP</a>
+        <a href="{{ url_for('explicacao_modelo', nome_modelo='cnn') }}" class="nav-link {% if pagina_ativa == 'cnn' %}is-active{% endif %}">CNN</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-wrap">
+    {% block content %}{% endblock %}
+  </main>
+
+  <script>
+    (function () {
+      function fecharTodasAjudas(excetoBtn) {
+        document.querySelectorAll(".help-btn").forEach(function (btn) {
+          if (btn !== excetoBtn) {
+            btn.setAttribute("aria-expanded", "false");
+            var alvo = document.getElementById(btn.getAttribute("aria-controls"));
+            if (alvo) alvo.classList.remove("is-open");
+          }
+        });
+      }
+
+      document.addEventListener("click", function (ev) {
+        var btn = ev.target.closest(".help-btn");
+        if (btn) {
+          ev.preventDefault();
+          var idPop = btn.getAttribute("aria-controls");
+          var pop = document.getElementById(idPop);
+          if (!pop) return;
+          var aberto = btn.getAttribute("aria-expanded") === "true";
+          fecharTodasAjudas(btn);
+          btn.setAttribute("aria-expanded", aberto ? "false" : "true");
+          pop.classList.toggle("is-open", !aberto);
+          return;
+        }
+        if (!ev.target.closest(".help-popover")) {
+          fecharTodasAjudas(null);
+        }
+      });
+
+      document.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape") {
+          fecharTodasAjudas(null);
+        }
+      });
+    })();
+  </script>
+  {% block scripts_extra %}{% endblock %}
+</body>
+</html>

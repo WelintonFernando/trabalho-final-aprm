@@ -1,0 +1,411 @@
+{% extends "base.html" %}
+
+{% block title %}
+  {% if modelo_ativo == 'perceptron' %}Perceptron Passo a Passo · APRM
+  {% elif modelo_ativo == 'mlp' %}MLP Passo a Passo · APRM
+  {% else %}CNN Passo a Passo · APRM
+  {% endif %}
+{% endblock %}
+
+{% block head_extra %}
+<style>
+  .doc-layout {
+    max-width: 940px;
+    margin: 0 auto;
+    display: grid;
+    gap: 20px;
+  }
+
+  .doc-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .doc-header h1 {
+    margin: 0 0 6px 0;
+    font-size: 1.55rem;
+    color: var(--primary);
+  }
+  .doc-header p {
+    margin: 0;
+    color: var(--text-muted);
+    max-width: 66ch;
+    font-size: 0.96rem;
+  }
+
+  .diagram-box {
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px;
+    overflow-x: auto;
+  }
+  .diagram-box svg {
+    display: block;
+    margin: 0 auto;
+    max-width: 100%;
+    height: auto;
+  }
+
+  .steps-list {
+    display: grid;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .step-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    background: var(--surface);
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+  .step-num {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #EAF0F6;
+    color: var(--primary);
+    font-family: var(--font-mono);
+    font-weight: 600;
+    font-size: 0.9rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .step-card h3 {
+    margin: 0 0 5px 0;
+    font-size: 1.02rem;
+    color: var(--primary);
+  }
+  .step-card p {
+    margin: 0 0 8px 0;
+    font-size: 0.93rem;
+    color: var(--text);
+    max-width: 72ch;
+  }
+  .step-card p:last-child { margin-bottom: 0; }
+
+  .formula {
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--primary);
+    border-radius: 5px;
+    padding: 9px 12px;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    color: var(--text);
+    margin: 8px 0;
+    overflow-x: auto;
+  }
+
+  .two-col-info {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+  }
+  .info-block h3 {
+    margin: 0 0 8px 0;
+    font-size: 0.98rem;
+    color: var(--primary);
+  }
+  .info-block ul {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 0.91rem;
+    color: var(--text);
+  }
+  .info-block li { margin-bottom: 5px; }
+
+  .callout {
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    font-size: 0.91rem;
+    color: #134E4A;
+  }
+  .callout strong { color: #0F766E; }
+
+  @media (max-width: 640px) {
+    .step-card { grid-template-columns: 1fr; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="doc-layout">
+  {% if modelo_ativo == 'perceptron' %}
+    <!-- ==================== PERCEPTRON ==================== -->
+    <div class="panel doc-header">
+      <div>
+        <h1>Perceptron (Camada Única em NumPy)</h1>
+        <p>O bloco fundamental das redes neurais: um único neurônio (ou um por classe no caso multiclasse) que calcula uma combinação linear das entradas e aprende um hiperplano separador.</p>
+      </div>
+      <a href="{{ url_for('index', modelo='perceptron') }}" class="btn-primary">Testar Perceptron no Treinador</a>
+    </div>
+
+    <div class="panel diagram-box" aria-label="Diagrama do Perceptron">
+      <svg width="740" height="190" viewBox="0 0 740 190" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="20" y="20" width="95" height="34" rx="6" fill="#FFFFFF" stroke="#BFC9D4"/>
+        <text x="67" y="42" text-anchor="middle" fill="#182230" font-family="IBM Plex Mono, monospace" font-size="13">x₁</text>
+        <rect x="20" y="78" width="95" height="34" rx="6" fill="#FFFFFF" stroke="#BFC9D4"/>
+        <text x="67" y="100" text-anchor="middle" fill="#182230" font-family="IBM Plex Mono, monospace" font-size="13">x₂ ... xₙ</text>
+        <rect x="20" y="136" width="95" height="34" rx="6" fill="#F0FDFA" stroke="#99F6E4"/>
+        <text x="67" y="158" text-anchor="middle" fill="#0F766E" font-family="IBM Plex Mono, monospace" font-size="13">bias (b)</text>
+
+        <line x1="115" y1="37" x2="265" y2="85" stroke="#1B365D" stroke-width="1.6"/>
+        <text x="182" y="52" fill="#526071" font-family="IBM Plex Mono, monospace" font-size="12">w₁</text>
+        <line x1="115" y1="95" x2="265" y2="95" stroke="#1B365D" stroke-width="1.6"/>
+        <text x="182" y="88" fill="#526071" font-family="IBM Plex Mono, monospace" font-size="12">w₂ ... wₙ</text>
+        <line x1="115" y1="153" x2="265" y2="105" stroke="#0F766E" stroke-width="1.6" stroke-dasharray="4 3"/>
+
+        <rect x="265" y="60" width="145" height="70" rx="8" fill="#FFFFFF" stroke="#1B365D" stroke-width="1.8"/>
+        <text x="337" y="90" text-anchor="middle" fill="#1B365D" font-family="IBM Plex Sans, sans-serif" font-weight="600" font-size="13">Soma Ponderada</text>
+        <text x="337" y="112" text-anchor="middle" fill="#526071" font-family="IBM Plex Mono, monospace" font-size="12">z = Σ(wᵢ·xᵢ) + b</text>
+
+        <line x1="410" y1="95" x2="465" y2="95" stroke="#1B365D" stroke-width="1.6"/>
+
+        <rect x="465" y="60" width="135" height="70" rx="8" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.8"/>
+        <text x="532" y="90" text-anchor="middle" fill="#0F766E" font-family="IBM Plex Sans, sans-serif" font-weight="600" font-size="13">Ativação f(z)</text>
+        <text x="532" y="112" text-anchor="middle" fill="#526071" font-family="IBM Plex Mono, monospace" font-size="11">degrau | σ | tanh</text>
+
+        <line x1="600" y1="95" x2="645" y2="95" stroke="#1B365D" stroke-width="1.6"/>
+        <rect x="645" y="72" width="75" height="46" rx="6" fill="#EAF0F6" stroke="#1B365D"/>
+        <text x="682" y="100" text-anchor="middle" fill="#1B365D" font-family="IBM Plex Mono, monospace" font-weight="600" font-size="13">ŷ</text>
+      </svg>
+    </div>
+
+    <ol class="steps-list">
+      <li class="step-card">
+        <div class="step-num">1</div>
+        <div>
+          <h3>Pré-processamento e Inicialização (Época 0)</h3>
+          <p>Os atributos tabulares são padronizados usando média e desvio padrão calculados <strong>apenas no conjunto de treino</strong> (evitando vazamento de dados). Os pesos iniciais W são sorteados com a semente aleatória e o bias começa em zero. A rede salva essa fotografia inicial como Época 0.</p>
+        </div>
+      </li>
+
+      <li class="step-card">
+        <div class="step-num">2</div>
+        <div>
+          <h3>Passagem Direta (Soma Ponderada e Ativação)</h3>
+          <p>Para cada amostra (ou lote), o neurônio multiplica cada entrada pelo seu peso, soma tudo ao bias e aplica a função de ativação escolhida.</p>
+          <div class="formula">z = X · W + b   →   ŷ = f(z)</div>
+          <p>Em problemas binários (2 classes), basta <strong>1 neurônio</strong>. Em problemas com 3 ou mais classes (como Iris), criamos <strong>1 neurônio por classe</strong> (estratégia um-contra-todos) e prevemos a classe do neurônio de maior saída.</p>
+        </div>
+      </li>
+
+      <li class="step-card">
+        <div class="step-num">3</div>
+        <div>
+          <h3>Cálculo do Erro e Regra de Atualização</h3>
+          <p>Comparamos a saída esperada t com a saída obtida ŷ (erro e = t − ŷ) e ajustamos os pesos conforme a ativação:</p>
+          <div class="formula">
+            Degrau (regra clássica):  ΔW = η · (t − ŷ) · x   |   Δb = η · (t − ŷ)<br>
+            Sigmoide (regra delta):   ΔW = η · (t − ŷ) · ŷ(1 − ŷ) · x<br>
+            Tanh (regra delta):       ΔW = η · (t − ŷ) · (1 − ŷ²) · x
+          </div>
+          <p>Na ativação degrau, a atualização só ocorre quando há erro; na sigmoide e na tanh, a derivada suaviza o passo e minimiza o erro quadrático médio.</p>
+        </div>
+      </li>
+
+      <li class="step-card">
+        <div class="step-num">4</div>
+        <div>
+          <h3>Interpretação da Fronteira de Decisão</h3>
+          <p>Ao escolher dois atributos (X e Y), a equação w₁·x₁ + w₂·x₂ + b = 0 define uma <strong>reta</strong> no plano. A aplicação plota essa reta na época 0, nas primeiras épocas e na época final, mostrando visualmente a reta girando e se deslocando até separar as classes.</p>
+        </div>
+      </li>
+    </ol>
+
+    <div class="panel two-col-info">
+      <div class="info-block">
+        <h3>Quando o Perceptron funciona bem</h3>
+        <ul>
+          <li>Dados linearmente separáveis ou com forte relação linear entre atributos e classe.</li>
+          <li>Quando você precisa interpretar diretamente o peso de cada atributo na decisão.</li>
+        </ul>
+      </div>
+      <div class="info-block">
+        <h3>Limitações</h3>
+        <ul>
+          <li>Não resolve problemas não lineares (como XOR ou fronteiras curvas).</li>
+          <li>Com função degrau em dados sobrepostos, os pesos não convergem e ficam oscilando.</li>
+        </ul>
+      </div>
+    </div>
+
+  {% elif modelo_ativo == 'mlp' %}
+    <!-- ==================== MLP ==================== -->
+    <div class="panel doc-header">
+      <div>
+        <h1>MLP — Perceptron Multicamadas (PyTorch)</h1>
+        <p>Empilha uma ou mais camadas ocultas com funções de ativação não lineares, permitindo combinar várias retas para formar fronteiras curvas e complexas.</p>
+      </div>
+      <a href="{{ url_for('index', modelo='mlp') }}" class="btn-primary">Testar MLP no Treinador</a>
+    </div>
+
+    <div class="panel diagram-box" aria-label="Diagrama do MLP">
+      <svg width="740" height="200" viewBox="0 0 740 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="25" y="30" width="120" height="140" rx="8" fill="#FFFFFF" stroke="#BFC9D4"/>
+        <text x="85" y="60" text-anchor="middle" fill="#526071" font-family="IBM Plex Sans, sans-serif" font-weight="600" font-size="12">Entrada</text>
+        <circle cx="85" cy="90" r="10" fill="#EAF0F6" stroke="#1B365D"/>
+        <circle cx="85" cy="122" r="10" fill="#EAF0F6" stroke="#1B365D"/>
+        <circle cx="85" cy="152" r="10" fill="#EAF0F6" stroke="#1B365D"/>
+
+        <path d="M145 90L220 75M145 90L220 110M145 122L220 75M145 122L220 145M145 152L220 110M145 152L220 145" stroke="#BFC9D4" stroke-width="1.3"/>
+
+        <rect x="220" y="20" width="175" height="160" rx="8" fill="#FFFFFF" stroke="#1B365D" stroke-width="1.8"/>
+        <text x="307" y="46" text-anchor="middle" fill="#1B365D" font-family="IBM Plex Sans, sans-serif" font-weight="600" font-size="13">Camadas Ocultas (1..5)</text>
+        <text x="307" y="66" text-anchor="middle" fill="#0F766E" font-family="IBM Plex Mono, monospace" font-size="11">ReLU | Leaky | tanh | σ</text>
+        <circle cx="275" cy="100" r="11" fill="#F0FDFA" stroke="#0F766E"/>
+        <circle cx="275" cy="138" r="11" fill="#F0FDFA" stroke="#0F766E"/>
+        <circle cx="340" cy="100" r="11" fill="#F0FDFA" stroke="#0F766E"/>
+        <circle cx="340" cy="138" r="11" fill="#F0FDFA" stroke="#0F766E"/>
+        <line x1="286" y1="100" x2="329" y2="100" stroke="#0F766E"/>
+        <line x1="286" y1="100" x2="329" y2="138" stroke="#0F766E"/>
+        <line x1="286" y1="138" x2="329" y2="100" stroke="#0F766E"/>
+        <line x1="286" y1="138" x2="329" y2="138" stroke="#0F766E"/>
+
+        <path d="M395 100L470 88M395 100L470 124M395 138L470 88M395 138L470 124" stroke="#BFC9D4" stroke-width="1.3"/>
+
+        <rect x="470" y="45" width="130" height="115" rx="8" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.8"/>
+        <text x="535" y="72" text-anchor="middle" fill="#0F766E" font-family="IBM Plex Sans, sans-serif" font-weight="600" font-size="13">Saída (Classes)</text>
+        <text x="535" y="96" text-anchor="middle" fill="#526071" font-family="IBM Plex Mono, monospace" font-size="11">CrossEntropy</text>
+        <text x="535" y="130" text-anchor="middle" fill="#182230" font-family="IBM Plex Mono, monospace" font-size="12">ŷ₀, ŷ₁, ...</text>
+
+        <path d="M535 165C535 186 307 186 307 180" stroke="#B42318" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <text x="421" y="193" text-anchor="middle" fill="#B42318" font-family="IBM Plex Sans, sans-serif" font-size="11">Backpropagation (gradiente do erro)</text>
+      </svg>
+    </div>
+
+    <ol class="steps-list">
+      <li class="step-card">
+        <div class="step-num">1</div>
+        <div>
+          <h3>Passagem Direta (Forward) camada a camada</h3>
+          <p>Os dados entram na primeira camada oculta, passam pela transformação linear e por uma ativação não linear, e o resultado alimenta a camada seguinte até chegar à camada de saída.</p>
+          <div class="formula">h⁽¹⁾ = f(X · W⁽¹⁾ + b⁽¹⁾)   →   ...   →   logits = h⁽ᴸ⁾ · W_out + b_out</div>
+        </div>
+      </li>
+
+      <li class="step-card">
+        <div class="step-num">2</div>
+        <div>
+          <h3>Por que a função Degrau não funciona aqui</h3>
+          <p>Para treinar camadas intermediárias, o algoritmo precisa saber o quanto cada peso influenciou o erro final (derivada da ativação). A função <strong>degrau</strong> tem derivada igual a <strong>zero</strong> em quase toda parte (e indefinida no salto em z = 0), zerando o gradiente e travando o aprendizado.</p>
+          <p>Por isso o MLP usa ativações deriváveis: <strong>Sigmoide</strong>, <strong>tanh</strong>, <strong>ReLU</strong> ou <strong>Leaky ReLU</strong> (inclinação 0,01 para z &lt; 0).</p>
+        </div>
+      </li>
+
+      <li class="step-card">
+        <div class="step-num">3</div>
+        <div>
+          <h3>Retropropagação (Backpropagation) e SGD</h3>
+          <p>Calculamos a perda (Entropia Cruzada) na saída e propagamos o gradiente de trás para frente usando a regra da cadeia. Em seguida, o otimizador SGD ajusta pesos e bias de todas as camadas:</p>
+          <div class="formula">W_novo = W_atual − η · (∂Perda / ∂W)</div>
+        </div>
+      </li>
+
+      <li class="step-card">
+        <div class="step-num">4</div>
+        <div>
+          <h3>Leitura da Norma por Camada e do Mapa de Calor</h3>
+          <p>A aplicação guarda os pesos de cada época para mostrar dois diagnósticos importantes: o gráfico de <strong>norma da variação (||ΔW||)</strong> indica qual camada está mudando mais rápido, e o <strong>mapa de calor inicial × final</strong> revela quais conexões entre atributos e neurônios ganharam peso positivo (vermelho) ou negativo (azul).</p>
+        </div>
+      </li>
+    </ol>
+
+  {% else %}
+    <!-- ==================== CNN ==================== -->
+    <div class="panel doc-header">
+      <div>
+        <h1>CNN — Rede Neural Convolucional (PyTorch)</h1>
+        <p>Projetada para imagens: em vez de ligar cada neurônio a todos os pixels, usa pequenos filtros (kernels) que deslizam sobre a imagem preservando a vizinhança espacial.</p>
+      </div>
+      <a href="{{ url_for('index', modelo='cnn') }}" class="btn-primary">Testar CNN no Treinador</a>
+    </div>
+
+    <div class="callout">
+      <strong>Como rodar a CNN na aplicação:</strong> Selecione a base <strong>Dígitos 8×8 (load_digits)</strong>, escolha uma ativação derivável (recomendado <strong>ReLU</strong>) e defina no máximo <strong>30 épocas</strong>. Bases tabulares (Iris, Câncer de Mama e CSV de clientes) não possuem grade 2D de pixels e são bloqueadas.
+    </div>
+
+    <div class="panel diagram-box" aria-label="Diagrama da CNN">
+      <svg width="760" height="170" viewBox="0 0 760 170" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="14" y="42" width="84" height="84" rx="6" fill="#FFFFFF" stroke="#1B365D" stroke-width="1.6"/>
+        <text x="56" y="79" text-anchor="middle" fill="#1B365D" font-family="IBM Plex Sans, sans-serif" font-weight="600" font-size="12">Imagem</text>
+        <text x="56" y="98" text-anchor="middle" fill="#526071" font-family="IBM Plex Mono, monospace" font-size="11">8×8×1</text>
+
+        <line x1="98" y1="84" x2="128" y2="84" stroke="#1B365D" stroke-width="1.6"/>
+
+        <rect x="128" y="34" width="142" height="100" rx="8" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.8"/>
+        <text x="199" y="64" text-anchor="middle" fill="#0F766E" font-family="IBM Plex Sans, sans-serif" font-weight="600" font-size="12">Conv2D + Ativação</text>
+        <text x="199" y="84" text-anchor="middle" fill="#182230" font-family="IBM Plex Mono, monospace" font-size="11">F filtros k×k</text>
+        <text x="199" y="104" text-anchor="middle" fill="#526071" font-family="IBM Plex Mono, monospace" font-size="10">padding = k//2</text>
+
+        <line x1="270" y1="84" x2="300" y2="84" stroke="#1B365D" stroke-width="1.6"/>
+
+        <rect x="300" y="42" width="122" height="84" rx="8" fill="#FFFFFF" stroke="#1B365D" stroke-width="1.6"/>
+        <text x="361" y="76" text-anchor="middle" fill="#1B365D" font-family="IBM Plex Sans, sans-serif" font-weight="600" font-size="12">MaxPool 2×2</text>
+        <text x="361" y="97" text-anchor="middle" fill="#526071" font-family="IBM Plex Mono, monospace" font-size="11">4×4×F</text>
+
+        <line x1="422" y1="84" x2="452" y2="84" stroke="#1B365D" stroke-width="1.6"/>
+
+        <rect x="452" y="48" width="98" height="72" rx="8" fill="#FFFFFF" stroke="#BFC9D4" stroke-width="1.6"/>
+        <text x="501" y="79" text-anchor="middle" fill="#182230" font-family="IBM Plex Sans, sans-serif" font-weight="600" font-size="12">Flatten</text>
+        <text x="501" y="98" text-anchor="middle" fill="#526071" font-family="IBM Plex Mono, monospace" font-size="11">vetor 1D</text>
+
+        <line x1="550" y1="84" x2="580" y2="84" stroke="#1B365D" stroke-width="1.6"/>
+
+        <rect x="580" y="42" width="164" height="84" rx="8" fill="#EAF0F6" stroke="#1B365D" stroke-width="1.8"/>
+        <text x="662" y="76" text-anchor="middle" fill="#1B365D" font-family="IBM Plex Sans, sans-serif" font-weight="600" font-size="12">Densa + Softmax</text>
+        <text x="662" y="97" text-anchor="middle" fill="#526071" font-family="IBM Plex Mono, monospace" font-size="11">10 classes (0..9)</text>
+      </svg>
+    </div>
+
+    <ol class="steps-list">
+      <li class="step-card">
+        <div class="step-num">1</div>
+        <div>
+          <h3>Entrada Normalizada</h3>
+          <p>As imagens 8×8 da base <em>load_digits</em> (originalmente de 0 a 16) são divididas por 16 para ficarem no intervalo <strong>[0, 1]</strong>, mantendo o formato bidimensional (1 canal × 8 × 8).</p>
+        </div>
+      </li>
+
+      <li class="step-card">
+        <div class="step-num">2</div>
+        <div>
+          <h3>Convolução 2D e Compartilhamento de Pesos</h3>
+          <p>Cada filtro (kernel) de tamanho k×k desliza sobre todas as posições da imagem multiplicando elemento a elemento os pixels da janela e somando um bias. Como o mesmo filtro percorre toda a imagem, ele detecta um traço (ex.: borda vertical ou diagonal) em qualquer posição, usando muito menos parâmetros que um MLP.</p>
+          <div class="formula">
+            S(i, j) = Σₘ Σₙ I(i + m, j + n) · K(m, n) + b<br>
+            Parâmetros da camada conv = F · (k · k · C + 1)
+          </div>
+        </div>
+      </li>
+
+      <li class="step-card">
+        <div class="step-num">3</div>
+        <div>
+          <h3>Ativação Não Linear e Max Pooling 2×2</h3>
+          <p>Após a convolução, aplicamos a ativação (geralmente <strong>ReLU</strong>: zera respostas negativas e mantém as positivas). Em seguida, o <strong>Max Pooling 2×2</strong> resume cada bloco de 4 valores pelo seu maior valor — sem parâmetros treináveis — reduzindo o mapa de 8×8 para 4×4 e trazendo pequena invariância a deslocamentos.</p>
+        </div>
+      </li>
+
+      <li class="step-card">
+        <div class="step-num">4</div>
+        <div>
+          <h3>Flatten, Camada Densa e Filtros Antes × Depois</h3>
+          <p>Os mapas finais são achatados em um vetor (<em>Flatten</em>) e passam por uma camada densa de classificação para os 10 dígitos. Durante o backpropagation, os próprios valores dos filtros são ajustados: na figura final <strong>Filtros antes e depois</strong>, tons vermelhos e azuis mostram os padrões de contraste que cada kernel aprendeu.</p>
+        </div>
+      </li>
+    </ol>
+  {% endif %}
+</div>
+{% endblock %}
