@@ -6,7 +6,8 @@ import tempfile
 from pathlib import Path
 from uuid import uuid4
 
-from flask import Flask, abort, render_template, request
+from flask import Flask, abort, jsonify, render_template, request
+import numpy as np
 from sklearn.datasets import load_breast_cancer, load_iris
 
 from dados import BASES_DISPONIVEIS, ErroDados, carregar_base
@@ -25,6 +26,30 @@ from modelos import CNNTorch, ErroModelo, MLPTorch, PerceptronNumPy
 app = Flask(__name__)
 
 _CSV_CACHE_DIR = Path(tempfile.gettempdir()) / "aprm_csv_cache"
+_MODELOS_TREINADOS: dict[str, dict] = {}
+_MAX_MODELOS_CACHE = 12
+
+
+def _registrar_modelo_treinado(
+    modelo_tipo: str,
+    modelo_obj,
+    dados,
+) -> str:
+    if len(_MODELOS_TREINADOS) >= _MAX_MODELOS_CACHE:
+        mais_antigo = next(iter(_MODELOS_TREINADOS))
+        _MODELOS_TREINADOS.pop(mais_antigo, None)
+    token = uuid4().hex
+    _MODELOS_TREINADOS[token] = {
+        "modelo_tipo": modelo_tipo,
+        "modelo": modelo_obj,
+        "tipo_dados": dados.tipo,
+        "media_treino": dados.media_treino,
+        "desvio_treino": dados.desvio_treino,
+        "nomes_atributos": dados.nomes_atributos,
+        "nomes_classes": dados.nomes_classes,
+        "formato_imagem": dados.formato_imagem,
+    }
+    return token
 
 
 class _ArquivoCSVEmCache:
@@ -269,9 +294,20 @@ def index():
 
             n_neuronios = res_treino.historico_W[0].shape[1]
             neuronio_idx = max(0, min(neuronio_idx, n_neuronios - 1))
+            modelo_token = _registrar_modelo_treinado(modelo_tipo, modelo, dados)
+            valores_padrao = (
+                [round(float(v), 4) for v in dados.media_treino]
+                if dados.media_treino is not None
+                else [0.0] * dados.X_treino.shape[1]
+            )
 
             resultado = {
+                "modelo_token": modelo_token,
                 "modelo_tipo": modelo_tipo,
+                "tipo_dados": dados.tipo,
+                "formato_imagem": list(dados.formato_imagem) if dados.formato_imagem else None,
+                "valores_padrao_registro": valores_padrao,
+                "nomes_classes": dados.nomes_classes,
                 "modelo": res_treino.modelo_nome,
                 "base": dados.nome,
                 "ativacao": res_treino.ativacao,
@@ -320,6 +356,120 @@ def index():
         form=form_vals,
         resultado=resultado,
         erro=erro,
+    )
+
+
+@app.route("/prever_registro", methods=["POST"])
+def prever_registro():
+    payload = request.get_json(silent=True) or {}
+    token = str(payload.get("modelo_token", "")).strip()
+    entry = _MODELOS_TREINADOS.get(token)
+    if not entry:
+        return (
+            jsonify({"erro": "Modelo não encontrado ou sessão expirada. Treine o modelo novamente."}),
+            400,
+        )
+    if entry["tipo_dados"] != "tabular":
+        return jsonify({"erro": "A edição de registro em tabela está disponível apenas para bases tabulares."}), 400
+
+    linhas_raw = payload.get("linhas")
+    if not isinstance(linhas_raw, list) or not linhas_raw:
+        return jsonify({"erro": "Envie pelo menos uma linha válida para previsão."}), 400
+
+    n_cols = len(entry["nomes_atributos"])
+    linhas_num = []
+    for idx_linha, linha in enumerate(linhas_raw):
+        if not isinstance(linha, list) or len(linha) != n_cols:
+            return (
+                jsonify({"erro": f"A linha {idx_linha + 1} deve conter exatamente {n_cols} colunas."}),
+                400,
+            )
+        valores = []
+        for idx_col, val in enumerate(linha):
+            try:
+                num = float(str(val).strip().replace(",", "."))
+                if not np.isfinite(num):
+                    raise ValueError
+                valores.append(num)
+            except ValueError:
+                col_nome = entry["nomes_atributos"][idx_col]
+                return (
+                    jsonify({"erro": f"Valor inválido na linha {idx_linha + 1}, coluna '{col_nome}'."}),
+                    400,
+                )
+        linhas_num.append(valores)
+
+    X_bruto = np.array(linhas_num, dtype=float)
+    media = entry["media_treino"]
+    desvio = entry["desvio_treino"]
+    if media is not None and desvio is not None:
+        escala = np.where(desvio == 0.0, 1.0, desvio)
+        X_proc = (X_bruto - media) / escala
+    else:
+        X_proc = X_bruto
+
+    classes_idx, probs = entry["modelo"].prever_detalhado(X_proc)
+    nomes_classes = entry["nomes_classes"]
+
+    resultados = []
+    for i in range(len(X_proc)):
+        c_idx = int(classes_idx[i])
+        p_lista = [
+            {"classe": nomes_classes[j], "pct": round(float(probs[i, j]) * 100.0, 1)}
+            for j in range(len(nomes_classes))
+        ]
+        p_lista.sort(key=lambda item: item["pct"], reverse=True)
+        resultados.append(
+            {
+                "classe": nomes_classes[c_idx],
+                "classe_idx": c_idx,
+                "probabilidades": p_lista,
+            }
+        )
+
+    return jsonify({"resultados": resultados})
+
+
+@app.route("/prever_desenho", methods=["POST"])
+def prever_desenho():
+    payload = request.get_json(silent=True) or {}
+    token = str(payload.get("modelo_token", "")).strip()
+    entry = _MODELOS_TREINADOS.get(token)
+    if not entry:
+        return (
+            jsonify({"erro": "Modelo não encontrado ou sessão expirada. Treine a CNN novamente."}),
+            400,
+        )
+    if entry["modelo_tipo"] != "cnn" or not entry["formato_imagem"]:
+        return jsonify({"erro": "O quadro de desenho funciona apenas com a CNN treinada em imagens."}), 400
+
+    h, w = entry["formato_imagem"]
+    matriz = payload.get("matriz")
+    if not isinstance(matriz, list) or len(matriz) != h * w:
+        return jsonify({"erro": f"A matriz enviada deve conter {h * w} valores ({h}x{w})."}), 400
+
+    try:
+        arr = np.array([float(v) for v in matriz], dtype=float)
+    except (TypeError, ValueError):
+        return jsonify({"erro": "A matriz contém valores inválidos."}), 400
+
+    arr = np.clip(arr, 0.0, 1.0).reshape(1, -1)
+    classes_idx, probs = entry["modelo"].prever_detalhado(arr)
+    nomes_classes = entry["nomes_classes"]
+
+    c_idx = int(classes_idx[0])
+    p_lista = [
+        {"classe": nomes_classes[j], "pct": round(float(probs[0, j]) * 100.0, 1)}
+        for j in range(len(nomes_classes))
+    ]
+    p_lista.sort(key=lambda item: item["pct"], reverse=True)
+
+    return jsonify(
+        {
+            "classe": nomes_classes[c_idx],
+            "classe_idx": c_idx,
+            "probabilidades": p_lista,
+        }
     )
 
 

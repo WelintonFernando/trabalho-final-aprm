@@ -338,6 +338,212 @@
 
   .is-hidden { display: none; }
 
+  .results-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* Planilha estilo Excel para novo registro */
+  .excel-panel, .cnn-draw-panel {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-subtle);
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+  .excel-head, .cnn-draw-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .excel-head h3, .cnn-draw-head h3 {
+    margin: 0;
+    font-size: 0.98rem;
+    color: var(--primary);
+  }
+  .excel-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .excel-wrap {
+    overflow-x: auto;
+    border: 1px solid #BFC9D4;
+    background: #FFFFFF;
+  }
+  .excel-table {
+    border-collapse: collapse;
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    width: max-content;
+    min-width: 100%;
+  }
+  .excel-table th, .excel-table td {
+    border: 1px solid #CBD5E1;
+    padding: 0;
+    text-align: left;
+    min-width: 108px;
+  }
+  .excel-table th {
+    background: #EEF2F6;
+    color: #1E293B;
+    font-family: var(--font-sans);
+    font-size: 0.78rem;
+    padding: 5px 8px;
+    text-align: center;
+  }
+  .excel-col-letter {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+  .excel-table th.excel-row-hdr,
+  .excel-table td.excel-row-num {
+    min-width: 38px;
+    width: 38px;
+    text-align: center;
+    background: #EEF2F6;
+    color: var(--text-muted);
+    font-weight: 600;
+    padding: 4px;
+  }
+  .excel-cell {
+    width: 100%;
+    border: none;
+    border-radius: 0;
+    padding: 6px 8px;
+    font-family: var(--font-mono);
+    font-size: 0.83rem;
+    text-align: right;
+    background: #FFFFFF;
+  }
+  .excel-cell:focus {
+    outline: 2px solid #0F766E;
+    outline-offset: -2px;
+    background: #F0FDFA;
+  }
+  .excel-pred-cell {
+    padding: 5px 9px;
+    background: #F8FAFC;
+    font-weight: 600;
+    color: var(--primary);
+    text-align: center !important;
+    min-width: 140px;
+  }
+  .excel-del-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 0.82rem;
+    padding: 4px 6px;
+  }
+  .excel-del-btn:hover { color: var(--error-text); }
+
+  /* Painel interativo de desenho da CNN */
+  .cnn-draw-grid {
+    display: grid;
+    grid-template-columns: auto auto minmax(220px, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  .draw-box-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .draw-label {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .draw-canvas {
+    background: #FFFFFF;
+    border: 1.5px solid var(--border-strong);
+    border-radius: 6px;
+    cursor: crosshair;
+    touch-action: none;
+    display: block;
+  }
+  .preview-canvas {
+    background: #FFFFFF;
+    border: 1.5px solid var(--border-strong);
+    border-radius: 6px;
+    display: block;
+    image-rendering: pixelated;
+  }
+  .draw-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 0.82rem;
+  }
+  .draw-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    color: var(--text);
+    font-weight: 500;
+  }
+  .draw-check input { width: auto; margin: 0; }
+
+  /* Barras de certeza */
+  .prob-panel {
+    background: #FFFFFF;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 14px;
+  }
+  .prob-top {
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: var(--primary);
+    margin: 0 0 10px 0;
+  }
+  .prob-bars {
+    display: grid;
+    gap: 6px;
+  }
+  .prob-row {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) 52px;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.81rem;
+    font-family: var(--font-mono);
+  }
+  .prob-cls { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prob-track {
+    height: 10px;
+    background: #E8EEF5;
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .prob-fill {
+    height: 100%;
+    background: #64748B;
+    border-radius: 99px;
+    transition: width 0.14s ease;
+  }
+  .prob-row.is-best .prob-fill { background: var(--accent); }
+  .prob-row.is-best .prob-cls { color: var(--accent); }
+  .prob-pct { text-align: right; color: var(--text-muted); font-weight: 600; }
+
+  @media (max-width: 900px) {
+    .cnn-draw-grid { grid-template-columns: 1fr; }
+  }
+
   /* Overlay de carregamento */
   #loading-overlay {
     display: none;
@@ -594,10 +800,88 @@
               Classes: {{ resultado.n_classes }}
             </p>
           </div>
-          <a href="{{ url_for('explicacao_modelo', nome_modelo=resultado.modelo_tipo) }}" class="btn-secondary">
-            Como funciona este modelo
-          </a>
+          <div class="results-actions">
+            {% if resultado.tipo_dados == 'tabular' %}
+              <button type="button" class="btn-primary" id="btn-toggle-registro">Testar novo registro</button>
+            {% elif resultado.modelo_tipo == 'cnn' %}
+              <button type="button" class="btn-primary" id="btn-toggle-desenho">Desenhar para testar CNN</button>
+            {% endif %}
+            <a href="{{ url_for('explicacao_modelo', nome_modelo=resultado.modelo_tipo) }}" class="btn-secondary">
+              Como funciona este modelo
+            </a>
+          </div>
         </div>
+
+        {% if resultado.tipo_dados == 'tabular' %}
+          <div class="excel-panel is-hidden" id="painel-novo-registro">
+            <div class="excel-head">
+              <div>
+                <h3>Testar novo registro (planilha)</h3>
+                <p class="field-note" style="margin:0;">Edite qualquer coluna abaixo (pré-preenchida com a média do treino) e clique em <strong>Prever linha(s)</strong>.</p>
+              </div>
+              <button type="button" class="btn-secondary" id="btn-fechar-registro">Fechar</button>
+            </div>
+
+            <div class="excel-toolbar">
+              <button type="button" class="btn-secondary" id="btn-add-linha">+ Adicionar linha</button>
+              <button type="button" class="btn-secondary" id="btn-preencher-medias">Preencher médias</button>
+              <button type="button" class="btn-secondary" id="btn-zerar-linha">Zerar campos</button>
+              <button type="button" class="btn-primary" id="btn-prever-registro">Prever linha(s)</button>
+            </div>
+
+            <div id="excel-erro" class="alert-error is-hidden" style="margin-bottom:10px;"></div>
+
+            <div class="excel-wrap">
+              <table class="excel-table" id="excel-table">
+                <thead>
+                  <tr id="excel-thead-row"></tr>
+                </thead>
+                <tbody id="excel-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="prob-panel is-hidden" id="excel-prob-panel" style="margin-top:12px;">
+              <p class="prob-top" id="excel-prob-titulo"></p>
+              <div class="prob-bars" id="excel-prob-bars"></div>
+            </div>
+          </div>
+        {% endif %}
+
+        {% if resultado.modelo_tipo == 'cnn' %}
+          <div class="cnn-draw-panel" id="painel-desenho-cnn">
+            <div class="cnn-draw-head">
+              <div>
+                <h3>Desenhar para testar a CNN</h3>
+                <p class="field-note" style="margin:0;">Desenhe um dígito no quadro à esquerda; o modelo centraliza na matriz 8×8 e atualiza os palpites automaticamente.</p>
+              </div>
+            </div>
+
+            <div class="cnn-draw-grid">
+              <div class="draw-box-wrap">
+                <span class="draw-label">1. Área de desenho</span>
+                <canvas id="cnn-draw-canvas" class="draw-canvas" width="224" height="224"></canvas>
+                <div class="draw-controls">
+                  <button type="button" class="btn-secondary" id="btn-limpar-desenho">Limpar</button>
+                  <label class="draw-check">
+                    <input type="checkbox" id="chk-auto-centralizar" checked>
+                    Auto-centralizar
+                  </label>
+                </div>
+              </div>
+
+              <div class="draw-box-wrap">
+                <span class="draw-label">2. Visão do computador ({{ resultado.formato_imagem[0] }}×{{ resultado.formato_imagem[1] }})</span>
+                <canvas id="cnn-preview-8x8" class="preview-canvas" width="160" height="160"></canvas>
+                <span class="field-note">Matriz ajustada enviada à CNN</span>
+              </div>
+
+              <div class="prob-panel">
+                <p class="prob-top" id="cnn-prob-titulo">Desenhe algo para ver os palpites</p>
+                <div class="prob-bars" id="cnn-prob-bars"></div>
+              </div>
+            </div>
+          </div>
+        {% endif %}
 
         <div class="kpis">
           <div class="kpi">
@@ -869,4 +1153,486 @@
     atualizarInterface();
   })();
 </script>
+
+{% if resultado %}
+<script>
+  (function () {
+    var modeloToken = {{ resultado.modelo_token | tojson }};
+    var tipoDados = {{ resultado.tipo_dados | tojson }};
+    var modeloTipo = {{ resultado.modelo_tipo | tojson }};
+    var nomesAtributos = {{ resultado.nomes_atributos | tojson }};
+    var valoresPadrao = {{ resultado.valores_padrao_registro | tojson }};
+
+    // ===== 1. PLANILHA ESTILO EXCEL (BASES TABULARES) =====
+    if (tipoDados === "tabular") {
+      var painelReg = document.getElementById("painel-novo-registro");
+      var btnToggleReg = document.getElementById("btn-toggle-registro");
+      var btnFecharReg = document.getElementById("btn-fechar-registro");
+      var btnAddLinha = document.getElementById("btn-add-linha");
+      var btnMedias = document.getElementById("btn-preencher-medias");
+      var btnZerar = document.getElementById("btn-zerar-linha");
+      var btnPreverReg = document.getElementById("btn-prever-registro");
+      var theadRow = document.getElementById("excel-thead-row");
+      var tbody = document.getElementById("excel-tbody");
+      var erroBox = document.getElementById("excel-erro");
+      var probPanel = document.getElementById("excel-prob-panel");
+      var probTitulo = document.getElementById("excel-prob-titulo");
+      var probBars = document.getElementById("excel-prob-bars");
+
+      function letraColuna(idx) {
+        var s = "";
+        var n = idx;
+        while (n >= 0) {
+          s = String.fromCharCode((n % 26) + 65) + s;
+          n = Math.floor(n / 26) - 1;
+        }
+        return s;
+      }
+
+      function montarCabecalho() {
+        theadRow.innerHTML = "";
+        var thNum = document.createElement("th");
+        thNum.className = "excel-row-hdr";
+        thNum.textContent = "#";
+        theadRow.appendChild(thNum);
+
+        nomesAtributos.forEach(function (nome, idx) {
+          var th = document.createElement("th");
+          var spanLetra = document.createElement("span");
+          spanLetra.className = "excel-col-letter";
+          spanLetra.textContent = letraColuna(idx);
+          th.appendChild(spanLetra);
+          th.appendChild(document.createTextNode(nome));
+          theadRow.appendChild(th);
+        });
+
+        var thPred = document.createElement("th");
+        thPred.innerHTML = '<span class="excel-col-letter">SAÍDA</span>Classe Prevista';
+        theadRow.appendChild(thPred);
+
+        var thAcao = document.createElement("th");
+        thAcao.style.minWidth = "42px";
+        thAcao.textContent = "";
+        theadRow.appendChild(thAcao);
+      }
+
+      function renumerarLinhas() {
+        Array.from(tbody.rows).forEach(function (tr, i) {
+          tr.cells[0].textContent = String(i + 1);
+        });
+      }
+
+      function adicionarLinha(valoresIniciais) {
+        var tr = document.createElement("tr");
+        var tdNum = document.createElement("td");
+        tdNum.className = "excel-row-num";
+        tr.appendChild(tdNum);
+
+        nomesAtributos.forEach(function (_, idx) {
+          var td = document.createElement("td");
+          var inp = document.createElement("input");
+          inp.type = "text";
+          inp.inputMode = "decimal";
+          inp.className = "excel-cell";
+          inp.value = String(valoresIniciais[idx] !== undefined ? valoresIniciais[idx] : 0);
+          inp.addEventListener("keydown", function (ev) {
+            if (ev.key === "Enter") {
+              ev.preventDefault();
+              preverLinhas();
+            }
+          });
+          td.appendChild(inp);
+          tr.appendChild(td);
+        });
+
+        var tdPred = document.createElement("td");
+        tdPred.className = "excel-pred-cell";
+        tdPred.textContent = "—";
+        tr.appendChild(tdPred);
+
+        var tdDel = document.createElement("td");
+        tdDel.style.textAlign = "center";
+        var btnDel = document.createElement("button");
+        btnDel.type = "button";
+        btnDel.className = "excel-del-btn";
+        btnDel.title = "Remover linha";
+        btnDel.textContent = "✕";
+        btnDel.addEventListener("click", function () {
+          if (tbody.rows.length > 1) {
+            tr.remove();
+            renumerarLinhas();
+          }
+        });
+        tdDel.appendChild(btnDel);
+        tr.appendChild(tdDel);
+
+        tbody.appendChild(tr);
+        renumerarLinhas();
+      }
+
+      function renderBarras(container, lista) {
+        container.innerHTML = "";
+        lista.forEach(function (item, idx) {
+          var row = document.createElement("div");
+          row.className = "prob-row" + (idx === 0 ? " is-best" : "");
+          row.innerHTML =
+            '<span class="prob-cls"></span>' +
+            '<div class="prob-track"><div class="prob-fill"></div></div>' +
+            '<span class="prob-pct"></span>';
+          row.querySelector(".prob-cls").textContent = item.classe;
+          row.querySelector(".prob-fill").style.width = item.pct + "%";
+          row.querySelector(".prob-pct").textContent = item.pct.toFixed(1) + "%";
+          container.appendChild(row);
+        });
+      }
+
+      function preverLinhas() {
+        erroBox.classList.add("is-hidden");
+        var linhas = Array.from(tbody.rows).map(function (tr) {
+          return Array.from(tr.querySelectorAll(".excel-cell")).map(function (inp) {
+            return inp.value;
+          });
+        });
+
+        fetch("/prever_registro", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ modelo_token: modeloToken, linhas: linhas }),
+        })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+          .then(function (res) {
+            if (!res.ok) {
+              erroBox.textContent = res.data.erro || "Erro ao prever registro.";
+              erroBox.classList.remove("is-hidden");
+              return;
+            }
+            var listaRes = res.data.resultados || [];
+            Array.from(tbody.rows).forEach(function (tr, i) {
+              var item = listaRes[i];
+              if (!item) return;
+              var topProb = item.probabilidades[0] ? item.probabilidades[0].pct.toFixed(1) + "%" : "";
+              tr.querySelector(".excel-pred-cell").textContent = item.classe + " (" + topProb + ")";
+            });
+            if (listaRes.length > 0) {
+              var ultimo = listaRes[listaRes.length - 1];
+              probTitulo.textContent =
+                "Certeza por classe (Linha " + listaRes.length + "): " + ultimo.classe;
+              renderBarras(probBars, ultimo.probabilidades);
+              probPanel.classList.remove("is-hidden");
+            }
+          })
+          .catch(function () {
+            erroBox.textContent = "Falha de comunicação ao prever registro.";
+            erroBox.classList.remove("is-hidden");
+          });
+      }
+
+      montarCabecalho();
+      adicionarLinha(valoresPadrao);
+
+      if (btnToggleReg) {
+        btnToggleReg.addEventListener("click", function () {
+          var aberto = !painelReg.classList.contains("is-hidden");
+          painelReg.classList.toggle("is-hidden", aberto);
+          if (!aberto) {
+            painelReg.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        });
+      }
+      if (btnFecharReg) {
+        btnFecharReg.addEventListener("click", function () {
+          painelReg.classList.add("is-hidden");
+        });
+      }
+      if (btnAddLinha) {
+        btnAddLinha.addEventListener("click", function () {
+          adicionarLinha(valoresPadrao);
+        });
+      }
+      if (btnMedias) {
+        btnMedias.addEventListener("click", function () {
+          Array.from(tbody.rows).forEach(function (tr) {
+            Array.from(tr.querySelectorAll(".excel-cell")).forEach(function (inp, idx) {
+              inp.value = String(valoresPadrao[idx] !== undefined ? valoresPadrao[idx] : 0);
+            });
+          });
+        });
+      }
+      if (btnZerar) {
+        btnZerar.addEventListener("click", function () {
+          Array.from(tbody.rows).forEach(function (tr) {
+            Array.from(tr.querySelectorAll(".excel-cell")).forEach(function (inp) {
+              inp.value = "0";
+            });
+          });
+        });
+      }
+      if (btnPreverReg) {
+        btnPreverReg.addEventListener("click", preverLinhas);
+      }
+    }
+
+    // ===== 2. QUADRO DE DESENHO + PREVIEW 8x8 + BARRAS (CNN) =====
+    if (modeloTipo === "cnn") {
+      var painelDesenho = document.getElementById("painel-desenho-cnn");
+      var btnToggleDesenho = document.getElementById("btn-toggle-desenho");
+      var drawCanvas = document.getElementById("cnn-draw-canvas");
+      var prevCanvas = document.getElementById("cnn-preview-8x8");
+      var btnLimparDesenho = document.getElementById("btn-limpar-desenho");
+      var chkCentralizar = document.getElementById("chk-auto-centralizar");
+      var cnnProbTitulo = document.getElementById("cnn-prob-titulo");
+      var cnnProbBars = document.getElementById("cnn-prob-bars");
+
+      if (btnToggleDesenho && painelDesenho) {
+        btnToggleDesenho.addEventListener("click", function () {
+          painelDesenho.classList.toggle("is-hidden");
+          if (!painelDesenho.classList.contains("is-hidden")) {
+            painelDesenho.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        });
+      }
+
+      if (drawCanvas && prevCanvas) {
+        var ctx = drawCanvas.getContext("2d", { willReadFrequently: true });
+        var pctx = prevCanvas.getContext("2d");
+        var desenhando = false;
+        var ultimoX = 0;
+        var ultimoY = 0;
+        var timerPrev = null;
+
+        function inicializarCanvas() {
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(0, 0, drawCanvas.width, drawCanvas.height);
+          desenharPreview8x8(new Array(64).fill(0));
+          cnnProbTitulo.textContent = "Desenhe algo para ver os palpites";
+          cnnProbBars.innerHTML = "";
+        }
+
+        function gerarMatriz8x8() {
+          var W = drawCanvas.width;
+          var H = drawCanvas.height;
+          var imgData = ctx.getImageData(0, 0, W, H).data;
+          var ink = new Float32Array(W * H);
+
+          var minX = W, minY = H, maxX = -1, maxY = -1;
+          for (var y = 0; y < H; y++) {
+            for (var x = 0; x < W; x++) {
+              var i = (y * W + x) * 4;
+              var cinza = (imgData[i] + imgData[i + 1] + imgData[i + 2]) / 3.0;
+              var val = Math.max(0.0, (255.0 - cinza) / 255.0);
+              ink[y * W + x] = val;
+              if (val > 0.12) {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+              }
+            }
+          }
+
+          var mat = new Array(64).fill(0.0);
+          if (maxX < 0) return { vazia: true, matriz: mat };
+
+          if (chkCentralizar && chkCentralizar.checked) {
+            // Recorta bounding box do traço, redimensiona cabendo em 6x6 e centraliza pelo centro de massa em 8x8
+            var bw = maxX - minX + 1;
+            var bh = maxY - minY + 1;
+            var ladoMax = Math.max(bw, bh);
+            var escala = 6.0 / ladoMax;
+            var novoW = bw * escala;
+            var novoH = bh * escala;
+
+            var tmp = document.createElement("canvas");
+            tmp.width = 8;
+            tmp.height = 8;
+            var tctx = tmp.getContext("2d", { willReadFrequently: true });
+            tctx.fillStyle = "#FFFFFF";
+            tctx.fillRect(0, 0, 8, 8);
+            var offX = (8.0 - novoW) / 2.0;
+            var offY = (8.0 - novoH) / 2.0;
+            tctx.imageSmoothingEnabled = true;
+            tctx.imageSmoothingQuality = "high";
+            tctx.drawImage(drawCanvas, minX, minY, bw, bh, offX, offY, novoW, novoH);
+
+            var td = tctx.getImageData(0, 0, 8, 8).data;
+            var bruto = new Array(64).fill(0.0);
+            var somaMassa = 0.0, somaX = 0.0, somaY = 0.0, pico = 0.0;
+            for (var r = 0; r < 8; r++) {
+              for (var c = 0; c < 8; c++) {
+                var idx = (r * 8 + c) * 4;
+                var g = (td[idx] + td[idx + 1] + td[idx + 2]) / 3.0;
+                var v = Math.max(0.0, (255.0 - g) / 255.0);
+                bruto[r * 8 + c] = v;
+                if (v > pico) pico = v;
+                somaMassa += v;
+                somaX += c * v;
+                somaY += r * v;
+              }
+            }
+
+            if (somaMassa > 0 && pico > 0) {
+              var cmX = somaX / somaMassa;
+              var cmY = somaY / somaMassa;
+              var shiftX = Math.round(3.5 - cmX);
+              var shiftY = Math.round(3.5 - cmY);
+              for (var r2 = 0; r2 < 8; r2++) {
+                for (var c2 = 0; c2 < 8; c2++) {
+                  var sr = r2 - shiftY;
+                  var sc = c2 - shiftX;
+                  if (sr >= 0 && sr < 8 && sc >= 0 && sc < 8) {
+                    mat[r2 * 8 + c2] = Math.min(1.0, bruto[sr * 8 + sc] / pico);
+                  }
+                }
+              }
+            }
+          } else {
+            // Reduz diretamente toda a área para 8x8 sem centralizar
+            var tmp2 = document.createElement("canvas");
+            tmp2.width = 8;
+            tmp2.height = 8;
+            var tctx2 = tmp2.getContext("2d", { willReadFrequently: true });
+            tctx2.drawImage(drawCanvas, 0, 0, 8, 8);
+            var td2 = tctx2.getImageData(0, 0, 8, 8).data;
+            var pico2 = 0.0;
+            for (var k = 0; k < 64; k++) {
+              var g2 = (td2[k * 4] + td2[k * 4 + 1] + td2[k * 4 + 2]) / 3.0;
+              mat[k] = Math.max(0.0, (255.0 - g2) / 255.0);
+              if (mat[k] > pico2) pico2 = mat[k];
+            }
+            if (pico2 > 0) {
+              for (var k2 = 0; k2 < 64; k2++) mat[k2] = mat[k2] / pico2;
+            }
+          }
+
+          return { vazia: false, matriz: mat };
+        }
+
+        function desenharPreview8x8(mat) {
+          var cell = prevCanvas.width / 8;
+          pctx.clearRect(0, 0, prevCanvas.width, prevCanvas.height);
+          for (var r = 0; r < 8; r++) {
+            for (var c = 0; c < 8; c++) {
+              var val = mat[r * 8 + c];
+              var tom = Math.round(255 - val * 231);
+              pctx.fillStyle = "rgb(" + tom + "," + tom + "," + tom + ")";
+              pctx.fillRect(c * cell, r * cell, cell, cell);
+              pctx.strokeStyle = "#E2E8F0";
+              pctx.lineWidth = 1;
+              pctx.strokeRect(c * cell, r * cell, cell, cell);
+            }
+          }
+        }
+
+        function renderBarrasCnn(lista) {
+          cnnProbBars.innerHTML = "";
+          lista.forEach(function (item, idx) {
+            var row = document.createElement("div");
+            row.className = "prob-row" + (idx === 0 ? " is-best" : "");
+            row.innerHTML =
+              '<span class="prob-cls"></span>' +
+              '<div class="prob-track"><div class="prob-fill"></div></div>' +
+              '<span class="prob-pct"></span>';
+            row.querySelector(".prob-cls").textContent = "'" + item.classe + "'";
+            row.querySelector(".prob-fill").style.width = item.pct + "%";
+            row.querySelector(".prob-pct").textContent = item.pct.toFixed(1) + "%";
+            cnnProbBars.appendChild(row);
+          });
+        }
+
+        function atualizarPreviewEPrever() {
+          var res = gerarMatriz8x8();
+          desenharPreview8x8(res.matriz);
+          if (res.vazia) {
+            cnnProbTitulo.textContent = "Desenhe algo para ver os palpites";
+            cnnProbBars.innerHTML = "";
+            return;
+          }
+          fetch("/prever_desenho", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ modelo_token: modeloToken, matriz: res.matriz }),
+          })
+            .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+            .then(function (resp) {
+              if (!resp.ok) {
+                cnnProbTitulo.textContent = resp.data.erro || "Erro ao prever desenho.";
+                return;
+              }
+              var melhor = resp.data.probabilidades[0];
+              cnnProbTitulo.textContent =
+                "Palpite principal: '" + resp.data.classe + "' (" + melhor.pct.toFixed(1) + "%)";
+              renderBarrasCnn(resp.data.probabilidades);
+            })
+            .catch(function () {
+              cnnProbTitulo.textContent = "Falha de comunicação com o servidor.";
+            });
+        }
+
+        function agendarPrevisao() {
+          var res = gerarMatriz8x8();
+          desenharPreview8x8(res.matriz);
+          clearTimeout(timerPrev);
+          timerPrev = setTimeout(atualizarPreviewEPrever, 110);
+        }
+
+        function posCanvas(ev) {
+          var rect = drawCanvas.getBoundingClientRect();
+          return {
+            x: (ev.clientX - rect.left) * (drawCanvas.width / rect.width),
+            y: (ev.clientY - rect.top) * (drawCanvas.height / rect.height),
+          };
+        }
+
+        drawCanvas.addEventListener("pointerdown", function (ev) {
+          drawCanvas.setPointerCapture(ev.pointerId);
+          desenhando = true;
+          var p = posCanvas(ev);
+          ultimoX = p.x;
+          ultimoY = p.y;
+          ctx.fillStyle = "#182230";
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 9, 0, Math.PI * 2);
+          ctx.fill();
+          agendarPrevisao();
+        });
+
+        drawCanvas.addEventListener("pointermove", function (ev) {
+          if (!desenhando) return;
+          var p = posCanvas(ev);
+          ctx.strokeStyle = "#182230";
+          ctx.lineWidth = 18;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          ctx.beginPath();
+          ctx.moveTo(ultimoX, ultimoY);
+          ctx.lineTo(p.x, p.y);
+          ctx.stroke();
+          ultimoX = p.x;
+          ultimoY = p.y;
+          agendarPrevisao();
+        });
+
+        function pararDesenho() {
+          if (!desenhando) return;
+          desenhando = false;
+          clearTimeout(timerPrev);
+          atualizarPreviewEPrever();
+        }
+
+        drawCanvas.addEventListener("pointerup", pararDesenho);
+        drawCanvas.addEventListener("pointercancel", pararDesenho);
+
+        if (btnLimparDesenho) {
+          btnLimparDesenho.addEventListener("click", inicializarCanvas);
+        }
+        if (chkCentralizar) {
+          chkCentralizar.addEventListener("change", atualizarPreviewEPrever);
+        }
+
+        inicializarCanvas();
+      }
+    }
+  })();
+</script>
+{% endif %}
 {% endblock %}

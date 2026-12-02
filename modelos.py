@@ -119,6 +119,26 @@ class PerceptronNumPy:
             return (saida.ravel() >= limiar).astype(int)
         return np.argmax(saida, axis=1)
 
+    def prever_detalhado(self, X: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Retorna (classes_preditas, probabilidades_por_classe) para novos registros."""
+        saida = self.forward(X)
+        if self.n_saidas == 1:
+            limiar = 0.0 if self.ativacao == "tanh" else 0.5
+            classes = (saida.ravel() >= limiar).astype(int)
+            if self.ativacao == "tanh":
+                p1 = np.clip((saida.ravel() + 1.0) / 2.0, 0.0, 1.0)
+            else:
+                p1 = np.clip(saida.ravel(), 0.0, 1.0)
+            probs = np.column_stack([1.0 - p1, p1])
+            return classes, probs
+
+        classes = np.argmax(saida, axis=1)
+        z = X @ self.W + self.b
+        z_est = z - np.max(z, axis=1, keepdims=True)
+        exp_z = np.exp(np.clip(z_est, -60.0, 60.0))
+        probs = exp_z / np.sum(exp_z, axis=1, keepdims=True)
+        return classes, probs
+
     def _calcular_perda(self, X: np.ndarray, T: np.ndarray) -> float:
         y_hat = self.forward(X)
         # Erro quadrático médio (MSE / 2) consistente com a regra delta
@@ -349,6 +369,7 @@ class MLPTorch:
         with torch.no_grad():
             y_pred_te = rede(X_te_t).argmax(dim=1).cpu().numpy()
 
+        self.rede_treinada = rede
         mc = confusion_matrix(dados.y_teste, y_pred_te, labels=list(range(dados.n_classes)))
 
         return ResultadoTreino(
@@ -370,6 +391,18 @@ class MLPTorch:
             nomes_classes=dados.nomes_classes,
             fronteira_info=None,
         )
+
+    def prever_detalhado(self, X: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Retorna (classes_preditas, probabilidades_softmax) para novos registros."""
+        if not hasattr(self, "rede_treinada"):
+            raise ErroModelo("O modelo MLP precisa ser treinado antes de fazer previsões.")
+        self.rede_treinada.eval()
+        with torch.no_grad():
+            X_t = torch.tensor(X, dtype=torch.float32)
+            logits = self.rede_treinada(X_t)
+            probs = torch.softmax(logits, dim=1).cpu().numpy()
+            classes = np.argmax(probs, axis=1)
+        return classes, probs
 
 
 class CNNTorch:
@@ -544,6 +577,7 @@ class CNNTorch:
         with torch.no_grad():
             y_pred_te = rede(X_te_t).argmax(dim=1).cpu().numpy()
 
+        self.rede_treinada = rede
         mc = confusion_matrix(dados.y_teste, y_pred_te, labels=list(range(dados.n_classes)))
         k_nomes = [f"k[{r},{c}]" for r in range(self.tamanho_kernel) for c in range(self.tamanho_kernel)]
 
@@ -566,3 +600,16 @@ class CNNTorch:
             nomes_classes=dados.nomes_classes,
             fronteira_info=None,
         )
+
+    def prever_detalhado(self, X: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Retorna (classes_preditas, probabilidades_softmax) para imagens achatadas."""
+        if not hasattr(self, "rede_treinada"):
+            raise ErroModelo("O modelo CNN precisa ser treinado antes de fazer previsões.")
+        h, w = self.formato_imagem
+        self.rede_treinada.eval()
+        with torch.no_grad():
+            X_t = torch.tensor(X.reshape(-1, 1, h, w), dtype=torch.float32)
+            logits = self.rede_treinada(X_t)
+            probs = torch.softmax(logits, dim=1).cpu().numpy()
+            classes = np.argmax(probs, axis=1)
+        return classes, probs
